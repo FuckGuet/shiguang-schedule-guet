@@ -209,10 +209,10 @@ class GuetAutoLogin(
                 if (jar.isNotEmpty()) {
                     conn.setRequestProperty("Cookie", jar.entries.joinToString("; ") { "${it.key}=${it.value}" })
                 }
-                if (currentBody != null) {
+                currentBody?.let { payload ->
                     conn.doOutput = true
                     conn.setRequestProperty("Content-Type", "application/json;charset=UTF-8")
-                    conn.outputStream.use { it.write(currentBody.toByteArray(Charsets.UTF_8)) }
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 }
 
                 val code = conn.responseCode
