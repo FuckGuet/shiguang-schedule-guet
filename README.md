@@ -2,8 +2,8 @@
 
 # 拾光课程表 · GUET 专版 (`shiguang-schedule-guet`)
 
-![GitHub License](https://img.shields.io/github/license/Kyanivl/shiguang-schedule-guet)
-![GitHub Repo stars](https://img.shields.io/github/stars/Kyanivl/shiguang-schedule-guet)
+![GitHub License](https://img.shields.io/github/license/FuckGuet/shiguang-schedule-guet)
+![GitHub Repo stars](https://img.shields.io/github/stars/FuckGuet/shiguang-schedule-guet)
 
 **桂林电子科技大学（GUET）定制版** —— 基于开源项目 [ShiGuangSchedule/shiguangschedule](https://github.com/ShiGuangSchedule/shiguangschedule)（Apache-2.0）派生开发。
 
