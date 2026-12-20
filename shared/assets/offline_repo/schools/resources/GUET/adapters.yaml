@@ -1,0 +1,8 @@
+adapters:
+  - adapter_id: "GUET_01"
+    adapter_name: "GUET 教务（智慧校园门户）"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "guet.js"
+    import_url: "https://pcportal.guet.edu.cn/"
+    maintainer: "GUET 专版维护者"
+    description: "从智慧校园门户进入：未登录会先走统一身份认证（含验证码）。进入教务系统后自动打开「我的课表」并静默导入课表（课程/作息/开学日期）；若当前还在门户或认证页，脚本只提示你手动点击「智慧校园」→「本科教学信息平台学生端」，不会自动跳转。"
