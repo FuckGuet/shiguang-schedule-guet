@@ -29,13 +29,13 @@
         tools:targetApi="33"
         android:enableOnBackInvokedCallback="true">
 
-        <!-- Auth families use isolated profiles; courses stays in the main profile seeded by native undergraduate login. -->
+        <!-- Auth families and courses use isolated profiles; classroom shares the main profile seeded by native undergraduate login. -->
         <activity android:name=".GuetUndergraduateCasActivity" android:exported="false" android:process=":guet_portal_ugcas" />
         <activity android:name=".GuetUndergraduateLdapActivity" android:exported="false" android:process=":guet_portal_ugldap" />
         <activity android:name=".GuetLegacyAcademicActivity" android:exported="false" android:process=":guet_portal_legacy" />
         <activity android:name=".GuetPostgraduateCasActivity" android:exported="false" android:process=":guet_portal_pgcas" />
         <activity android:name=".GuetPostgraduateDirectActivity" android:exported="false" android:process=":guet_portal_pgdirect" />
-        <activity android:name=".GuetCoursesActivity" android:exported="false" />
+        <activity android:name=".GuetCoursesActivity" android:exported="false" android:process=":guet_courses" />
         <activity android:name=".GuetClassroomPortalActivity" android:exported="false" />
         <activity android:name=".GuetElectricityActivity" android:exported="false" android:process=":guet_electricity" />
 

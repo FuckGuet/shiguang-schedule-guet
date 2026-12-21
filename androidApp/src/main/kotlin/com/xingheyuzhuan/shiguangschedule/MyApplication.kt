@@ -50,6 +50,13 @@ class MyApplication : Application(), Configuration.Provider {
             }
             return
         }
+        // guet.42: courses runs in its own process so its TronClass/OIDC cookies stay isolated.
+        if (process.endsWith(":guet_courses")) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                runCatching { android.webkit.WebView.setDataDirectorySuffix("guet_courses") }
+            }
+            return
+        }
 
         startKoin<ScheduleAppConfig> {
             if (BuildConfig.DEBUG) {

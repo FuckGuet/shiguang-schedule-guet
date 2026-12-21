@@ -198,5 +198,4 @@ class GuetUndergraduateLdapActivity : GuetPortalActivity() { override val portal
 class GuetLegacyAcademicActivity : GuetPortalActivity() { override val portal = GuetServicePortal.LEGACY_ACADEMIC }
 class GuetPostgraduateCasActivity : GuetPortalActivity() { override val portal = GuetServicePortal.POSTGRADUATE_CAS }
 class GuetPostgraduateDirectActivity : GuetPortalActivity() { override val portal = GuetServicePortal.POSTGRADUATE_DIRECT }
-class GuetCoursesActivity : GuetPortalActivity() { override val portal = GuetServicePortal.COURSES }
 class GuetClassroomPortalActivity : GuetPortalActivity() { override val portal = GuetServicePortal.CLASSROOM }
