@@ -29,6 +29,8 @@ sealed interface Destination : NavKey {
     @Serializable data object CourseSchedule : MainDestination
     @Serializable data object Settings : MainDestination
     @Serializable data object TodaySchedule : MainDestination
+    /** GUET 专版：原生教务账号登录与校园服务（一级底栏入口）。 */
+    @Serializable data object GuetAccount : MainDestination
 
     // --- 二级功能页面 ---
     @Serializable data object TimeScheduleManagement : Destination
@@ -50,8 +52,6 @@ sealed interface Destination : NavKey {
     @Serializable data object LanguageSettings : Destination
     @Serializable data object WidgetStyleSettings : Destination
     @Serializable data object HolidayManagement : Destination
-    /** GUET 专版：原生教务账号登录与同步。 */
-    @Serializable data object GuetAccount : Destination
 
     // --- 动态传参页面 ---
     @Serializable
