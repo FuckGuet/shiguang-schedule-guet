@@ -229,6 +229,7 @@ class StyleSettingsViewModel(
     }
 
     // --- 尺寸与边距 API ---
+    fun updateFitScreenHeight(enabled: Boolean) = viewModelScope.launch { styleRepository.setFitScreenHeight(enabled) }
     fun updateSectionHeight(height: Float) = viewModelScope.launch { styleRepository.setSectionHeight(height) }
     fun updateTimeColumnWidth(width: Float) = viewModelScope.launch { styleRepository.setTimeColumnWidth(width) }
 

@@ -111,7 +111,16 @@ fun CourseBlock(
             }
         }
         else -> {
-            if (isFloating) Modifier.border(borderWidth, borderColor, shape) else Modifier
+            if (isFloating) {
+                Modifier.border(borderWidth, borderColor, shape)
+            } else {
+                val subtleBorderColor = if (isDarkTheme) {
+                    Color.White.copy(alpha = 0.14f)
+                } else {
+                    Color.Black.copy(alpha = 0.08f)
+                }
+                Modifier.border(1.dp, subtleBorderColor, shape)
+            }
         }
     }
 
@@ -165,7 +174,15 @@ fun CourseBlock(
             if (!style.hideTeacher) {
                 val teacher = course.teacher
                 if (teacher.isNotBlank()) {
-                    Text(text = teacher, fontSize = s10, color = textColor, textAlign = textAlign, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeight = 1.em))
+                    Text(
+                        text = teacher,
+                        fontSize = s10,
+                        color = textColor.copy(alpha = 0.76f),
+                        textAlign = textAlign,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(lineHeight = 1.1.em)
+                    )
                 }
             }
 
@@ -173,7 +190,15 @@ fun CourseBlock(
                 val position = course.position
                 if (position.isNotBlank()) {
                     val prefix = if (style.removeLocationAt) "" else "@"
-                    Text(text = "$prefix$position", fontSize = s10, color = textColor, textAlign = textAlign, overflow = TextOverflow.Ellipsis, style = TextStyle(lineHeight = 1.em))
+                    Text(
+                        text = "$prefix$position",
+                        fontSize = s10,
+                        color = textColor.copy(alpha = 0.86f),
+                        textAlign = textAlign,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(lineHeight = 1.1.em)
+                    )
                 }
             }
         }

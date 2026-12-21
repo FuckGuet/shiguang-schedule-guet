@@ -457,12 +457,21 @@ fun WeeklyScheduleScreen(
                     }
                 }
 
+                val gridBottomPadding = if (
+                    composedStyle.fitScreenHeight &&
+                    composedStyle.scheduleMode == ScheduleModeProto.SECTION_MODE
+                ) {
+                    systemNavigationBarInset + 84.dp
+                } else {
+                    systemNavigationBarInset
+                }
+
                 ScheduleGrid(
                     state = gridState,
                     viewState = gridViewState,
                     actions = gridActions,
                     style = composedStyle,
-                    modifier = Modifier.padding(bottom = systemNavigationBarInset)
+                    modifier = Modifier.padding(bottom = gridBottomPadding)
                 )
             }
         }
