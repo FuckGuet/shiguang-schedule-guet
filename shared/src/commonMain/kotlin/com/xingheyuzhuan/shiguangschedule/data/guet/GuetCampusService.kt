@@ -5,7 +5,7 @@ package com.xingheyuzhuan.shiguangschedule.data.guet
  * GUET campus APK 2.2.0 are inventoried. Candidate strings are NOT working APIs.
  * Existing import, authentication and calendar implementations remain authoritative.
  */
-enum class GuetCampusAction { GRADES, CALENDAR, TRAINING_PLAN, EXAMS, LEVEL_SCORES, CLASSROOM, TIMETABLE, CAMPUS_MAP, ELECTRICITY, COURSES, BUILDING_NAVIGATION, PENDING }
+enum class GuetCampusAction { GRADES, CALENDAR, TRAINING_PLAN, EXAMS, LEVEL_SCORES, CLASSROOM, TIMETABLE, CAMPUS_MAP, ELECTRICITY, COURSES, BUILDING_NAVIGATION, COMMON_WEBSITES, PENDING }
 
 data class GuetCampusService(
     val title: String,
@@ -32,7 +32,7 @@ object GuetCampusServices {
         GuetCampusService("楼栋导航", "校园生活", "待恢复实时建筑坐标", "原校园圈可从建筑目录取得 GPS 坐标并交给地图。当前版本仅有离线示意索引和手工坐标入口，缺少实时建筑数据接入；离线图面位置不是 GPS。", GuetCampusAction.BUILDING_NAVIGATION),
         // guet.32: APK image only; user's integration authorization statement is recorded in release notes.
         GuetCampusService("校园地图", "校园生活", "离线花江校区图 · 2023-07-01", "展示校园圈 APK 内置示意图，支持缩放和拖动。数据截至2023年7月1日；不是实时地图，不提供定位或路线导航。", GuetCampusAction.CAMPUS_MAP),
-        GuetCampusService("常用网站", "校园生活", "待核验 · 域名分类", "待按学校官方站点与第三方账号站点分类，不向第三方站点发送教务凭据。"),
+        GuetCampusService("常用网站", "校园生活", "官方站点分类 · 浏览器直达", "按教务教学、校园生活、官方信息分类打开学校官方站点，不发送教务凭据或 Cookie。", GuetCampusAction.COMMON_WEBSITES),
         GuetCampusService("电费查询", "校园生活", "学校接口只读查询 / 学校充值页", "仅需完整房间编码；原生 GET 查询学校 HTTP 电费接口，固定读取最多 10 条原始 XML 记录，不发送教务凭据或 Cookie；当前网络若返回验证网页会提示而不伪造数据。充值由用户进入学校支付页核对并付款；不后台下单。", GuetCampusAction.ELECTRICITY)
     )
 }

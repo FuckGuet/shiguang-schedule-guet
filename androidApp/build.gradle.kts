@@ -19,10 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.40: fix time column truncation, default showWeekends=true, promote GUET tab to bottom bar,
-        // support y+building+dorm room code builder, and redesign electricity result screen in Material 3.
-        versionCode = 75
-        versionName = "2.1.0-guet.40"
+        // guet.41: implement common websites directory, public library search + RFID shelf lookup, and local GPA estimate.
+        versionCode = 76
+        versionName = "2.1.0-guet.41"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
