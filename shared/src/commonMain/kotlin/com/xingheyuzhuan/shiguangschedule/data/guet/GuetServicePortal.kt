@@ -29,6 +29,8 @@ interface GuetCampusPlatform {
     fun openBuildingSearch(building: GuetBuilding): Boolean
     /** Opens an external map marker; it never starts routing or geocodes a building. */
     fun openCoordinateMarker(provider: GuetMapProvider, coordinate: GuetMapCoordinate, title: String): Boolean
+    /** Opens an allowlisted official school HTTPS URL in the system browser without academic cookies. */
+    fun openExternalUrl(url: String): Boolean
 }
 
 object GuetCampusPlatformRegistry {

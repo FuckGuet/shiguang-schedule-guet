@@ -57,6 +57,16 @@ fun GuetAccountScreen(
         GuetElectricityScreen(onBack = { electricity = false })
         return
     }
+    var websites by rememberSaveable { mutableStateOf(false) }
+    if (websites) {
+        GuetWebsitesScreen(onBack = { websites = false })
+        return
+    }
+    var library by rememberSaveable { mutableStateOf(false) }
+    if (library) {
+        GuetLibraryScreen(onBack = { library = false })
+        return
+    }
     if (campusMap) {
         GuetCampusMapScreen(onBack = { campusMap = false })
         return
@@ -155,6 +165,7 @@ fun GuetAccountScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { tab = 0 }, enabled = !busy) { Text("教务账号") }
                                 OutlinedButton(onClick = { tab = 1 }, enabled = !busy) { Text("本人查询") }
+                                OutlinedButton(onClick = { library = true }, enabled = !busy) { Text("图书馆") }
                             }
                         }
                         GuetCampusServices.entries.groupBy { it.group }.forEach { (group, services) ->
@@ -164,9 +175,10 @@ fun GuetAccountScreen(
                                     when (campus.action) {
                                                 GuetCampusAction.CALENDAR -> onCalendar()
                                                 GuetCampusAction.TIMETABLE -> onTimetable()
-                                                 GuetCampusAction.CAMPUS_MAP -> campusMap = true
-                                                 GuetCampusAction.ELECTRICITY -> electricity = true
-                                                 GuetCampusAction.BUILDING_NAVIGATION -> buildings = true
+                                                GuetCampusAction.CAMPUS_MAP -> campusMap = true
+                                                GuetCampusAction.ELECTRICITY -> electricity = true
+                                                GuetCampusAction.BUILDING_NAVIGATION -> buildings = true
+                                                GuetCampusAction.COMMON_WEBSITES -> websites = true
                                                  GuetCampusAction.COURSES -> {
                                                      if (GuetCampusPlatformRegistry.service?.openPortal(GuetServicePortal.COURSES) != true)
                                                          campusInfo = campus.copy(detail = "无法打开畅课页面；请检查设备 WebView/Chrome 是否可用。")
@@ -349,6 +361,40 @@ fun GuetAccountScreen(
                                     label = { Text("搜索课程、学期或地点") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                                 val filtered = current.entries.filter {
                                     search.isBlank() || (it.title + it.subtitle + it.fields.joinToString()).contains(search, ignoreCase = true)
+                                }
+                                if (current.feature == GuetAcademicFeature.GRADES) {
+                                    GuetGpaCalculator.summarize(filtered)?.let { gpa ->
+                                        item {
+                                            Card(
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(14.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "本地 GPA 估算：${gpa.gpaFivePoint}（加权分 ${gpa.weightedScore}）",
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                    )
+                                                    Text(
+                                                        text = "已统计 ${gpa.countedCourses} 门课程 / ${gpa.totalCredits} 学分" +
+                                                            if (gpa.skippedCourses > 0) "（跳过 ${gpa.skippedCourses} 门未公布或无学分记录）" else "",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                    )
+                                                    Text(
+                                                        text = "仅供参考，官方学分绩请以教务系统公布为准。",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 items(filtered) { entry ->
                                     GuetSection(entry.title) {

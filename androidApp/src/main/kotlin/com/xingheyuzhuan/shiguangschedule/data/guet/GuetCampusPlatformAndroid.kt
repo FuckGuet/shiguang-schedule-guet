@@ -51,4 +51,15 @@ class GuetCampusPlatformAndroid(private val context: Context) : GuetCampusPlatfo
         context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri))
             .setPackage(packageName).addCategory(Intent.CATEGORY_DEFAULT).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
+
+    override fun openExternalUrl(url: String): Boolean = runCatching {
+        val parsed = java.net.URI(url.trim())
+        val host = parsed.host?.lowercase() ?: return false
+        require(parsed.scheme.equals("https", ignoreCase = true) && host in GuetCommonWebsites.allowedHosts)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.trim()))
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
 }

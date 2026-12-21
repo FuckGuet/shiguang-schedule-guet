@@ -15,7 +15,8 @@ class GuetCampusServicesTest {
         assertEquals(GuetCampusAction.ELECTRICITY, entries.getValue("电费查询").action)
         assertEquals(GuetCampusAction.COURSES, entries.getValue("畅课").action)
         assertEquals(GuetCampusAction.BUILDING_NAVIGATION, entries.getValue("楼栋导航").action)
-        listOf("教学评价", "教材评价", "实验选课", "常用网站").forEach {
+        assertEquals(GuetCampusAction.COMMON_WEBSITES, entries.getValue("常用网站").action)
+        listOf("教学评价", "教材评价", "实验选课").forEach {
             assertEquals(it, GuetCampusAction.PENDING, entries.getValue(it).action)
         }
     }
