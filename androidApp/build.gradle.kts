@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.41: implement common websites directory, public library search + RFID shelf lookup, and local GPA estimate.
-        versionCode = 76
-        versionName = "2.1.0-guet.41"
+        // guet.42: native TronClass integration in isolated :guet_courses process (todos, courses, rollcall radar + file transfers).
+        versionCode = 77
+        versionName = "2.1.0-guet.42"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

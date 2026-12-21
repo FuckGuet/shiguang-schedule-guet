@@ -26,7 +26,7 @@ object GuetCampusServices {
         GuetCampusService("实验选课", "教务查询", "待核验 · 涉及选退课", "已发现实验系统跳转和选课列表线索；需独立确认令牌及选退课边界。"),
         GuetCampusService("导出日历", "课表工具", "使用拾光原有功能", "进入原有导入导出页，手动选择 ICS 导出；不使用 GUETHUB 订阅。", GuetCampusAction.CALENDAR),
         GuetCampusService("课程表", "课表工具", "使用拾光原有课表", "直接返回本地课表，不新增导入链。", GuetCampusAction.TIMETABLE),
-        GuetCampusService("畅课", "课表工具", "学校畅课入口 · 授权未验证", "当前仅打开学校畅课页面；与本科教务同属主进程并不能证明畅课接受教务 Cookie。学校若要求单独授权，仍需按页面提示登录。不自动签到。", GuetCampusAction.COURSES),
+        GuetCampusService("畅课", "课表工具", "独立隔离 · 原生待办/课程/点名", "使用独立隔离进程登录学校畅课，原生查看待办作业 DDL、课程作业公告与点名雷达，支持课件下载与作业附件上传；与本科教务 Cookie 物理隔离，不自动签到。", GuetCampusAction.COURSES),
         // guet.30: AOT-validated read-only GET paths are open; free-list payload/result semantics remain unverified.
         GuetCampusService("空教室", "校园生活", "教务页面 · 会话与筛选待核验", "打开本科教务同域页面并复用主进程 Cookie；学校是否接受 LDAP 会话尚未实测。如需额外 CAS 登录仍由学校页面处理；筛选参数与结果尚未验证。", GuetCampusAction.CLASSROOM),
         GuetCampusService("楼栋导航", "校园生活", "待恢复实时建筑坐标", "原校园圈可从建筑目录取得 GPS 坐标并交给地图。当前版本仅有离线示意索引和手工坐标入口，缺少实时建筑数据接入；离线图面位置不是 GPS。", GuetCampusAction.BUILDING_NAVIGATION),
