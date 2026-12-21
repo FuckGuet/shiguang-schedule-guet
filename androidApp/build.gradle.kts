@@ -19,10 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.38: harden electricity XML parser, OCR tessdata path, edge-to-edge/back gesture,
-        // credential auto-login circuit breaker, same-origin redirects, and cleartext domain allowlist.
-        versionCode = 73
-        versionName = "2.1.0-guet.38"
+        // guet.39: refresh schedule color palette, card visual polish, and fit-to-screen layout.
+        versionCode = 74
+        versionName = "2.1.0-guet.39"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

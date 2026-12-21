@@ -65,6 +65,7 @@ data class ScheduleGridStyle(
     val courseBlockFontScale: Float = DEFAULT_FONT_SCALE,
 
     // 界面开关与布局控制
+    val fitScreenHeight: Boolean = true,
     val hideGridLines: Boolean = false,
     val hideSectionTime: Boolean = false,
     val hideDateUnderDay: Boolean = false,
@@ -93,13 +94,13 @@ data class ScheduleGridStyle(
         val DEFAULT_TIME_COLUMN_WIDTH = 40f
         val DEFAULT_DAY_HEADER_HEIGHT = 45f
         val DEFAULT_SECTION_HEIGHT = 70f
-        val DEFAULT_BLOCK_CORNER_RADIUS = 4f
-        val DEFAULT_BLOCK_OUTER_PADDING = 1f
-        val DEFAULT_BLOCK_INNER_PADDING = 4f
+        val DEFAULT_BLOCK_CORNER_RADIUS = 10f
+        val DEFAULT_BLOCK_OUTER_PADDING = 2f
+        val DEFAULT_BLOCK_INNER_PADDING = 5f
         val DEFAULT_BLOCK_ALPHA = 1f
         val DEFAULT_FONT_SCALE = 1f
 
-        val DEFAULT_COLOR_MAPS = listOf(
+        val LEGACY_DEFAULT_COLOR_MAPS = listOf(
             DualColor(light = Color(0xFFFFCC99), dark = Color(0xFF663300)),
             DualColor(light = Color(0xFFFFE699), dark = Color(0xFF664D00)),
             DualColor(light = Color(0xFFE6FF99), dark = Color(0xFF4D6600)),
@@ -112,6 +113,21 @@ data class ScheduleGridStyle(
             DualColor(light = Color(0xFFFF99E6), dark = Color(0xFF66004D)),
             DualColor(light = Color(0xFFFF99CC), dark = Color(0xFF660033)),
             DualColor(light = Color(0xFFFF99B3), dark = Color(0xFF66001A)),
+        )
+
+        val DEFAULT_COLOR_MAPS = listOf(
+            DualColor(light = Color(0xFFDBEAFE), dark = Color(0xFF1E3A5F)), // 雾海蓝
+            DualColor(light = Color(0xFFCCFBF1), dark = Color(0xFF16424A)), // 松石青
+            DualColor(light = Color(0xFFEDE9FE), dark = Color(0xFF2D2A59)), // 薰衣草靛
+            DualColor(light = Color(0xFFDCFCE7), dark = Color(0xFF1C4034)), // 鼠尾草绿
+            DualColor(light = Color(0xFFFFEDD5), dark = Color(0xFF4B3321)), // 暖杏琥珀
+            DualColor(light = Color(0xFFFCE7F3), dark = Color(0xFF4D263C)), // 烟熏玫瑰
+            DualColor(light = Color(0xFFE0F2FE), dark = Color(0xFF1A3E52)), // 天空青
+            DualColor(light = Color(0xFFF3E8FF), dark = Color(0xFF3B2954)), // 丁香紫
+            DualColor(light = Color(0xFFFEF3C7), dark = Color(0xFF4A3D1D)), // 柔暖姜黄
+            DualColor(light = Color(0xFFD1FAE5), dark = Color(0xFF17453A)), // 翡翠雾绿
+            DualColor(light = Color(0xFFFFE4E6), dark = Color(0xFF4F2730)), // 珊瑚豆沙
+            DualColor(light = Color(0xFFE0E7FF), dark = Color(0xFF25325C)), // 暮光蓝紫
         )
 
         /**
@@ -127,13 +143,14 @@ data class ScheduleGridStyle(
             courseBlockAlphaFloat = DEFAULT_BLOCK_ALPHA,
             courseColorMaps = DEFAULT_COLOR_MAPS,
             courseBlockFontScale = DEFAULT_FONT_SCALE,
+            fitScreenHeight = true,
             hideGridLines = false,
             hideSectionTime = false,
             hideDateUnderDay = false,
             showStartTime = false,
             hideLocation = false,
             hideTeacher = false,
-            removeLocationAt = false,
+            removeLocationAt = true,
             textAlignCenterHorizontal = false,
             textAlignCenterVertical = false,
             borderType = BorderTypeProto.BORDER_TYPE_NONE,
@@ -209,10 +226,18 @@ fun ScheduleGridStyleProto.toCompose(): ScheduleGridStyle {
         courseBlockAlphaFloat = this.course_block_alpha_float ?: d.courseBlockAlphaFloat,
         courseBlockFontScale = this.course_block_font_scale ?: d.courseBlockFontScale,
 
-        // 5. 列表转换
-        courseColorMaps = if (this.course_color_maps.isEmpty()) d.courseColorMaps else this.course_color_maps.map { it.toCompose() },
+        // 5. 列表转换（若仍为旧版默认配色，则平滑升级为新版柔和配色）
+        courseColorMaps = run {
+            val mapped = this.course_color_maps.map { it.toCompose() }
+            if (mapped.isEmpty() || mapped == ScheduleGridStyle.LEGACY_DEFAULT_COLOR_MAPS) {
+                d.courseColorMaps
+            } else {
+                mapped
+            }
+        },
 
         // 6. 开关映射
+        fitScreenHeight = this.fit_screen_height ?: d.fitScreenHeight,
         hideGridLines = this.hide_grid_lines ?: d.hideGridLines,
         hideSectionTime = this.hide_section_time ?: d.hideSectionTime,
         hideDateUnderDay = this.hide_date_under_day ?: d.hideDateUnderDay,
@@ -248,6 +273,7 @@ fun ScheduleGridStyle.toProto(): ScheduleGridStyleProto {
         course_block_alpha_float = this.courseBlockAlphaFloat,
         course_block_font_scale = this.courseBlockFontScale,
         course_color_maps = this.courseColorMaps.map { it.toProto() },
+        fit_screen_height = this.fitScreenHeight,
         hide_grid_lines = this.hideGridLines,
         hide_section_time = this.hideSectionTime,
         hide_date_under_day = this.hideDateUnderDay,

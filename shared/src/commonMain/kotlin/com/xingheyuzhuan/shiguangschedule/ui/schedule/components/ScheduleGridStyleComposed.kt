@@ -33,6 +33,7 @@ data class ScheduleGridStyleComposed(
     val courseColorMaps: List<DualColor>,
 
     // UI 渲染开关
+    val fitScreenHeight: Boolean,    // 是否一屏自适应高度
     val hideGridLines: Boolean,      // 是否隐藏网格线
     val hideSectionTime: Boolean,
     val hideDateUnderDay: Boolean,
@@ -70,6 +71,7 @@ data class ScheduleGridStyleComposed(
                         dark = Color(dual.dark.toArgb())
                     )
                 },
+                fitScreenHeight = this.fitScreenHeight,
                 hideGridLines = this.hideGridLines,
                 hideSectionTime = this.hideSectionTime,
                 hideDateUnderDay = this.hideDateUnderDay,

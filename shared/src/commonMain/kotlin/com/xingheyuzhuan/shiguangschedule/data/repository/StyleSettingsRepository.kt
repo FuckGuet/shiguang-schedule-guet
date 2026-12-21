@@ -138,6 +138,11 @@ class StyleSettingsRepository(
         it.copy(day_header_height_dp = heightDp)
     }
 
+    /** 设置一屏自适应高度开关 */
+    suspend fun setFitScreenHeight(enabled: Boolean) = updateStyle {
+        it.copy(fit_screen_height = enabled)
+    }
+
     /** 设置节次高度 (DP) */
     suspend fun setSectionHeight(heightDp: Float) = updateStyle {
         it.copy(section_height_dp = heightDp)

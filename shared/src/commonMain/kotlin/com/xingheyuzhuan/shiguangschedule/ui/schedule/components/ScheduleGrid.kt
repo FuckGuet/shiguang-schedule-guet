@@ -62,14 +62,35 @@ fun ScheduleGrid(
         val is24HourMode = style.scheduleMode == ScheduleModeProto.TIME_24H_MODE
         val maxGridSections = if (is24HourMode) 24 else viewState.timeSlots.size
 
-        val totalGridHeight = style.sectionHeight * maxGridSections
-        val gridLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+        val effectiveSectionHeight = remember(
+            style.fitScreenHeight,
+            style.sectionHeight,
+            is24HourMode,
+            maxGridSections,
+            state.viewportHeightPx,
+            density
+        ) {
+            if (style.fitScreenHeight && !is24HourMode && maxGridSections > 0 && state.viewportHeightPx > 0f) {
+                val availableDp = with(density) { state.viewportHeightPx.toDp() }
+                (availableDp / maxGridSections).coerceIn(42.dp, 90.dp)
+            } else {
+                style.sectionHeight
+            }
+        }
+        val effectiveStyle = if (effectiveSectionHeight != style.sectionHeight) {
+            style.copy(sectionHeight = effectiveSectionHeight)
+        } else {
+            style
+        }
+
+        val totalGridHeight = effectiveStyle.sectionHeight * maxGridSections
+        val gridLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
         val strokeWidthPx = 1f
 
         val singleSchedulables = remember(viewState.mergedCourses, viewState.firstDayOfWeek, viewState.showWeekends) {
             calculateSingleSchedulables(viewState.mergedCourses, viewState.firstDayOfWeek, viewState.showWeekends)
         }
-        val sectionHeightPx = with(density) { style.sectionHeight.toPx() }
+        val sectionHeightPx = with(density) { effectiveStyle.sectionHeight.toPx() }
 
         var activeDragHour by remember { mutableStateOf<Int?>(null) }
         var activeDragMinuteStr by remember { mutableStateOf<String?>(null) }
@@ -178,7 +199,7 @@ fun ScheduleGrid(
                     .verticalScroll(state = state.gridScrollState, enabled = state.expandedItem == null)
             ) {
                 TimeColumn(
-                    style = style, timeSlots = viewState.timeSlots, maxGridSections = maxGridSections,
+                    style = effectiveStyle, timeSlots = viewState.timeSlots, maxGridSections = maxGridSections,
                     is24HourMode = is24HourMode, onTimeSlotClicked = { actions.onTimeSlotClicked() },
                     modifier = Modifier.height(totalGridHeight), lineColor = gridLineColor,
                     currentSectionIndex = viewState.currentSectionIndex, textColor = pageTextColor,
