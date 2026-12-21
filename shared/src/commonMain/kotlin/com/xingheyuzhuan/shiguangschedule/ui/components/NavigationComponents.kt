@@ -67,6 +67,7 @@ import shiguangschedule.shared.generated.resources.account_circle_filled_24px
 import shiguangschedule.shared.generated.resources.nav_course_schedule
 import shiguangschedule.shared.generated.resources.nav_settings
 import shiguangschedule.shared.generated.resources.nav_today_schedule
+import shiguangschedule.shared.generated.resources.school_24px
 import shiguangschedule.shared.generated.resources.view_agenda_24px
 import shiguangschedule.shared.generated.resources.view_agenda_filled_24px
 import shiguangschedule.shared.generated.resources.view_week_24px
@@ -102,6 +103,7 @@ fun AdaptiveNavigationScaffold(
     val todayUnselectedIcon = vectorResource(Res.drawable.view_agenda_24px)
     val courseSelectedIcon = vectorResource(Res.drawable.view_week_filled_24px)
     val courseUnselectedIcon = vectorResource(Res.drawable.view_week_24px)
+    val guetIcon = vectorResource(Res.drawable.school_24px)
     val settingsSelectedIcon = vectorResource(Res.drawable.account_circle_filled_24px)
     val settingsUnselectedIcon = vectorResource(Res.drawable.account_circle_24px)
 
@@ -109,6 +111,7 @@ fun AdaptiveNavigationScaffold(
         todayLabel, courseLabel, settingsLabel,
         todaySelectedIcon, todayUnselectedIcon,
         courseSelectedIcon, courseUnselectedIcon,
+        guetIcon,
         settingsSelectedIcon, settingsUnselectedIcon
     ) {
         listOf(
@@ -123,6 +126,12 @@ fun AdaptiveNavigationScaffold(
                 destination = Destination.CourseSchedule,
                 selectedIcon = courseSelectedIcon,
                 unselectedIcon = courseUnselectedIcon
+            ),
+            NavItemData(
+                label = "桂电",
+                destination = Destination.GuetAccount,
+                selectedIcon = guetIcon,
+                unselectedIcon = guetIcon
             ),
             NavItemData(
                 label = settingsLabel,

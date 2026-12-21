@@ -24,7 +24,12 @@ import shiguangschedule.shared.generated.resources.location_on_24px
 /** 专版教务中心。查询由用户主动触发，不混入后台课表同步。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GuetAccountScreen(onBack: () -> Unit, onCalendar: () -> Unit, onTimetable: () -> Unit) {
+fun GuetAccountScreen(
+    onBack: () -> Unit,
+    onCalendar: () -> Unit,
+    onTimetable: () -> Unit,
+    showBackButton: Boolean = false
+) {
     val service = remember { GuetAccountServiceRegistry.service }
     val scope = rememberCoroutineScope()
     // guet.31: open on the service directory; legacy account and query tabs remain available.
@@ -114,8 +119,10 @@ fun GuetAccountScreen(onBack: () -> Unit, onCalendar: () -> Unit, onTimetable: (
         TopAppBar(
             title = { Text("GUET 专版功能") },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(vectorResource(Res.drawable.arrow_back_24px), contentDescription = "返回")
+                if (showBackButton) {
+                    IconButton(onClick = onBack) {
+                        Icon(vectorResource(Res.drawable.arrow_back_24px), contentDescription = "返回")
+                    }
                 }
             }
         )
@@ -133,7 +140,7 @@ fun GuetAccountScreen(onBack: () -> Unit, onCalendar: () -> Unit, onTimetable: (
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (service == null) {

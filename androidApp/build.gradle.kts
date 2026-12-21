@@ -19,9 +19,10 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.39: refresh schedule color palette, card visual polish, and fit-to-screen layout.
-        versionCode = 74
-        versionName = "2.1.0-guet.39"
+        // guet.40: fix time column truncation, default showWeekends=true, promote GUET tab to bottom bar,
+        // support y+building+dorm room code builder, and redesign electricity result screen in Material 3.
+        versionCode = 75
+        versionName = "2.1.0-guet.40"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

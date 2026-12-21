@@ -356,9 +356,11 @@ fun TimeColumn(
                         if (slot != null) {
                             Text(
                                 text = slot.alias ?: slot.number.toString(),
-                                fontSize = if (h < 32.dp) 11.sp else 14.sp,
+                                fontSize = if (h < 36.dp) 11.sp else if (h < 50.dp) 12.sp else 14.sp,
+                                style = TextStyle(lineHeight = if (h < 50.dp) 13.sp else 16.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = textColor,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (!style.hideSectionTime) {
@@ -368,8 +370,34 @@ fun TimeColumn(
                                         TimeText(slot.startTime, subTextColor)
                                         TimeText(slot.endTime, subTextColor)
                                     }
-                                    h >= 38.dp -> {
-                                        Text(text = "${slot.startTime}-${slot.endTime}", fontSize = 8.sp, color = subTextColor, maxLines = 1)
+                                    h >= 36.dp -> {
+                                        Spacer(Modifier.height(1.dp))
+                                        Text(
+                                            text = slot.startTime,
+                                            fontSize = 8.5.sp,
+                                            color = subTextColor,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = TextStyle(lineHeight = 9.5.sp)
+                                        )
+                                        Text(
+                                            text = slot.endTime,
+                                            fontSize = 8.5.sp,
+                                            color = subTextColor,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = TextStyle(lineHeight = 9.5.sp)
+                                        )
+                                    }
+                                    else -> {
+                                        Text(
+                                            text = slot.startTime,
+                                            fontSize = 8.sp,
+                                            color = subTextColor,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = TextStyle(lineHeight = 9.sp)
+                                        )
                                     }
                                 }
                             }
