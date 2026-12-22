@@ -2,22 +2,22 @@ package com.xingheyuzhuan.shiguangschedule
 
 import android.app.Application
 import androidx.work.Configuration
-import com.xingheyuzhuan.shiguangschedule.data.di.SharedModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
 import org.koin.core.annotation.ComponentScan
+import org.koin.core.annotation.Configuration as KoinConfiguration
 import org.koin.core.annotation.KoinApplication
 import org.koin.core.annotation.Module
 import org.koin.plugin.module.dsl.startKoin
 
-@Module(includes = [
-    SharedModule::class
-])
+@Suppress("unused")
+@Module
+@KoinConfiguration
 @ComponentScan("com.xingheyuzhuan.shiguangschedule")
 class AppModule
 
-@KoinApplication(modules = [AppModule::class])
+@KoinApplication
 class ScheduleAppConfig
 
 class MyApplication : Application(), Configuration.Provider {
@@ -47,13 +47,6 @@ class MyApplication : Application(), Configuration.Provider {
         if (process.endsWith(":guet_electricity")) {
             if (android.os.Build.VERSION.SDK_INT >= 28) {
                 runCatching { android.webkit.WebView.setDataDirectorySuffix("guet_electricity") }
-            }
-            return
-        }
-        // guet.42: courses runs in its own process so its TronClass/OIDC cookies stay isolated.
-        if (process.endsWith(":guet_courses")) {
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
-                runCatching { android.webkit.WebView.setDataDirectorySuffix("guet_courses") }
             }
             return
         }

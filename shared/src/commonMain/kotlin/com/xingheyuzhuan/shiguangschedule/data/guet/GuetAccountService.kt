@@ -1,7 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.data.guet
 
 /**
- * GUET 专版：原生账号同步服务（与闭源 GUET课程表 同思路——不经过 WebView 直接调用学校接口）。
+ * GUET 专版：原生账号同步与本科教务只读查询服务。
  *
  * 由平台层（Android）实现并注册到 [GuetAccountServiceRegistry]；桌面端无实现时界面会提示不可用。
  */
@@ -22,8 +22,16 @@ interface GuetAccountService {
     /** 用户主动请求的只读教务查询，不改动本地课表或校方记录。 */
     suspend fun queryAcademic(feature: GuetAcademicFeature, semesterId: String? = null): GuetAcademicResult
 
-    /** 仅在用户打开空教室时准备会话，不导入课表。 */
-    suspend fun prepareClassroom(): GuetSyncResult = GuetSyncResult(false, "当前平台不支持空教室页面")
+    /** 原生加载空教室筛选项（校区、教学楼、教室类型）。 */
+    suspend fun loadClassroomOptions(): GuetClassroomOptionsResult =
+        GuetClassroomOptionsResult(false, "当前平台不支持原生空教室查询")
+
+    /** 原生按校区获取教学楼列表。 */
+    suspend fun loadClassroomBuildings(campusId: String): List<GuetBuildingOption> = emptyList()
+
+    /** 原生查询空闲教室列表。 */
+    suspend fun queryFreeClassrooms(request: GuetClassroomQueryRequest): GuetClassroomQueryResult =
+        GuetClassroomQueryResult(false, "当前平台不支持原生空教室查询")
 
     /** 最近一次同步结果的可读描述。 */
     fun statusText(): String
@@ -34,17 +42,10 @@ interface GuetAccountService {
 
     fun setSlotMode(mode: String)
 
-    // ---- GUET 专项日志（两条链路的排查日志）----
-    /** 日志开关是否开启。 */
+    // ---- GUET 专项日志（排查日志）----
     fun isGuetLogEnabled(): Boolean
-
-    /** 开关日志；开启后由界面负责申请"所有文件访问/存储"权限。 */
     fun setGuetLogEnabled(enabled: Boolean)
-
-    /** 日志状态/路径的可读描述。 */
     fun guetLogStatus(): String
-
-    /** 自定义日志目录（留空则恢复默认：内置存储根目录/GUETLogs）。 */
     fun setGuetLogDirectory(path: String?)
 
     /** 清除已保存的凭据（不影响已导入课表）。 */

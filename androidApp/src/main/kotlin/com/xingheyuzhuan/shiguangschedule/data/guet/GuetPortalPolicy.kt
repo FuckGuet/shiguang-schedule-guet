@@ -2,7 +2,7 @@ package com.xingheyuzhuan.shiguangschedule.data.guet
 
 import java.net.URI
 
-/** Per-family exact HTTPS hosts; never includes GUETHUB/social/key services. */
+/** Per-family exact HTTPS hosts restricted to official GUET origins. */
 object GuetPortalPolicy {
     fun allows(portal: GuetServicePortal, value: String): Boolean = runCatching {
         val uri = URI(value)

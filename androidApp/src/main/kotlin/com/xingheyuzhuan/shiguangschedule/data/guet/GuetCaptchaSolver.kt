@@ -10,7 +10,7 @@ import org.koin.core.annotation.Single
 import java.io.File
 
 /**
- * GUET 专版：树维 AAS 登录验证码识别（Tesseract 4.x，PSM=单词 + 字母数字白名单）。
+ * GUET 专版：本科教务登录验证码识别（Tesseract 4.x，PSM=单词 + 字母数字白名单）。
  *
  * 流程：assets/tessdata/eng.traineddata → 首次运行时复制到 filesDir → 预处理
  * （灰度 + Otsu 二值化 + 放大） → OCR → 只保留字母数字。

@@ -14,6 +14,10 @@ plugins {
 }
 
 kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -32,7 +36,7 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
 
         compilerOptions {
-            jvmTarget = JvmTarget.JVM_21
+            jvmTarget = JvmTarget.JVM_25
         }
         androidResources {
             enable = true
@@ -56,8 +60,8 @@ kotlin {
                 implementation(libs.compose.components.resources)
                 implementation(libs.compose.ui.tooling.preview)
 
-                // Dynamic Color 主题生成 (MaterialKolor)
-                implementation(libs.material.kolor)
+                // material颜色库
+                implementation(libs.material.kolor.material3)
 
                 // Lifecycle & Navigation3 导航体系
                 implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -81,6 +85,9 @@ kotlin {
                 implementation(libs.kotlinx.datetime)
                 implementation(libs.kgit)
                 implementation(libs.okio)
+                implementation(libs.wire.runtime)
+                implementation(libs.filekit.dialogs.compose)
+                implementation(libs.xmlutil.serialization)
 
                 // Ktor 核心网络库
                 implementation(libs.ktor.client.core)
@@ -94,9 +101,6 @@ kotlin {
                 implementation(libs.androidx.room3.runtime)
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.androidx.datastore.core)
-
-                // Wire Protobuf 运行时
-                implementation(libs.wire.runtime)
             }
         }
 
@@ -109,17 +113,28 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.ktor.server.core)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.websockets)
+            implementation(libs.nucleus.core.runtime)
+            implementation(libs.nucleus.darkmode.detector)
+            implementation(libs.nucleus.system.color)
         }
 
         iosMain.dependencies {
             implementation(libs.androidx.sqlite.framework)
             implementation(libs.ktor.client.darwin)
+            implementation(libs.kmp.zip)
         }
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
     }
+}
+
+compose.resources {
+    publicResClass = true
 }
 
 dependencies {
@@ -150,6 +165,9 @@ room3 {
 wire {
     sourcePath {
         srcDir("src/commonMain/proto")
+    }
+    sourcePath {
+        srcDir("src/jvmMain/proto")
     }
 
     kotlin {

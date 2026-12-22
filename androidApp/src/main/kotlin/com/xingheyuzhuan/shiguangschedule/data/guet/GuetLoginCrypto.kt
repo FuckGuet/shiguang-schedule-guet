@@ -6,7 +6,7 @@ import java.util.Base64
 import javax.crypto.Cipher
 
 /**
- * GUET 新版教务（树维 AAS）LDAP 登录的密码加密——纯 JVM 实现，便于单元测试与交叉验证。
+ * GUET 本科新一代教务 LDAP 登录的密码加密——纯 JVM 实现，便于单元测试与交叉验证。
  *
  * 逆向自 GUET课程表 v7.36.2 `login/LoginPartially`：
  * ```java

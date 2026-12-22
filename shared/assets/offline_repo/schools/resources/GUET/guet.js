@@ -1,6 +1,6 @@
 /*
  * GUET 课程表适配脚本（拾光课程表 v2 脚本接口）
- * 学校：桂林电子科技大学（GUET）· 新版教务（SupWisdom，/student/for-std/...）
+ * 学校：桂林电子科技大学（GUET）· 本科新一代教务（/student/for-std/...）
  *
  * 入口（逆向自 GUET课程表 v7.36.2 Http/UrlProcess.java + URLBases.java）：
  *   新版教务 LAN : https://bkjwtest.guet.edu.cn （学生端 /student/home）

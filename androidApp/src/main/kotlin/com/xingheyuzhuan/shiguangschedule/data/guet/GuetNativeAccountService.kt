@@ -26,6 +26,7 @@ class GuetNativeAccountService(
     private val timetableClient: GuetTimetableClient,
     private val semesterDiscovery: GuetSemesterDiscovery,
     private val academicQueryClient: GuetAcademicQueryClient,
+    private val emptyClassroomClient: GuetEmptyClassroomClient,
     private val syncStore: GuetSyncStore,
     private val courseConversionRepository: CourseConversionRepository,
     private val appSettingsRepository: AppSettingsRepository
@@ -64,28 +65,56 @@ class GuetNativeAccountService(
         }
     }
 
-    override suspend fun prepareClassroom(): GuetSyncResult {
-        val username = credentialStore.load()?.first
-            ?: return GuetSyncResult(false, "请先保存并登录账号")
-        val classroomHost = ACADEMIC_HOSTS.first() // Only the APK-observed undergraduate classroom host.
-        val cookie = withContext(Dispatchers.Main) {
-            runCatching { CookieManager.getInstance().getCookie(classroomHost) }.getOrNull().orEmpty()
+    private suspend fun resolveAcademicSession(username: String): Pair<String, String>? {
+        for (host in ACADEMIC_HOSTS) {
+            val cookie = withContext(Dispatchers.Main) {
+                runCatching { CookieManager.getInstance().getCookie(host) }.getOrNull().orEmpty()
+            }
+            if (academicQueryClient.matchesStudent(host, cookie, username)) {
+                return host to cookie
+            }
         }
-        // Same-school, same-account validation is required before skipping native login.
-        // This is not proof of a separate CAS token or of authorization for another portal.
-        if (academicQueryClient.matchesStudent(classroomHost, cookie, username)) {
-            val opened = GuetCampusPlatformRegistry.service?.openPortal(GuetServicePortal.CLASSROOM) == true
-            return GuetSyncResult(opened, if (opened) "已打开教务空教室入口；学校页面自行验证权限" else "无法打开教务空教室入口")
+        return null
+    }
+
+    override suspend fun loadClassroomOptions(): GuetClassroomOptionsResult {
+        val username = credentialStore.load()?.first
+            ?: return GuetClassroomOptionsResult(false, "请先保存并登录本科教务账号")
+        val existing = resolveAcademicSession(username)
+        if (existing != null) {
+            return emptyClassroomClient.loadOptions(existing.first, existing.second)
         }
         return when (val login = autoLogin.login()) {
-            is GuetAutoLogin.Outcome.Success -> if (login.host.trimEnd('/') == "https://bkjwtest.guet.edu.cn") {
-                // Opening the same origin lets the school WebView validate its cookie and run its CAS flow.
-                val opened = GuetCampusPlatformRegistry.service?.openPortal(GuetServicePortal.CLASSROOM) == true
-                GuetSyncResult(opened, if (opened) "已打开教务空教室入口；学校页面会自行验证登录并运行查询，应用不伪造令牌" else "无法打开教务空教室入口")
-            } else GuetSyncResult(false, "当前登录主机与 APK 空教室入口不同，停止跨主机复用会话")
-            GuetAutoLogin.Outcome.CaptchaRequired -> GuetSyncResult(false, "需要验证码，请先完成教务登录")
-            is GuetAutoLogin.Outcome.WrongCredentials -> GuetSyncResult(false, "账号或密码不正确")
-            is GuetAutoLogin.Outcome.Failed -> GuetSyncResult(false, "空教室登录会话准备失败")
+            is GuetAutoLogin.Outcome.Success -> emptyClassroomClient.loadOptions(login.host, login.cookieHeader)
+            GuetAutoLogin.Outcome.CaptchaRequired -> GuetClassroomOptionsResult(false, "需要验证码，请先完成教务登录")
+            is GuetAutoLogin.Outcome.WrongCredentials -> GuetClassroomOptionsResult(false, "账号或密码不正确：${login.message}")
+            is GuetAutoLogin.Outcome.Failed -> GuetClassroomOptionsResult(false, "连接教务失败：${login.message}")
+        }
+    }
+
+    override suspend fun loadClassroomBuildings(campusId: String): List<GuetBuildingOption> {
+        val username = credentialStore.load()?.first ?: return emptyList()
+        val existing = resolveAcademicSession(username)
+        val session = existing ?: when (val login = autoLogin.login()) {
+            is GuetAutoLogin.Outcome.Success -> login.host to login.cookieHeader
+            else -> return emptyList()
+        }
+        return runCatching { emptyClassroomClient.loadBuildings(session.first, session.second, campusId) }
+            .getOrDefault(emptyList())
+    }
+
+    override suspend fun queryFreeClassrooms(request: GuetClassroomQueryRequest): GuetClassroomQueryResult {
+        val username = credentialStore.load()?.first
+            ?: return GuetClassroomQueryResult(false, "请先保存并登录本科教务账号")
+        val existing = resolveAcademicSession(username)
+        if (existing != null) {
+            return emptyClassroomClient.queryFreeRooms(existing.first, existing.second, request)
+        }
+        return when (val login = autoLogin.login()) {
+            is GuetAutoLogin.Outcome.Success -> emptyClassroomClient.queryFreeRooms(login.host, login.cookieHeader, request)
+            GuetAutoLogin.Outcome.CaptchaRequired -> GuetClassroomQueryResult(false, "需要验证码，请先完成教务登录")
+            is GuetAutoLogin.Outcome.WrongCredentials -> GuetClassroomQueryResult(false, "账号或密码不正确：${login.message}")
+            is GuetAutoLogin.Outcome.Failed -> GuetClassroomQueryResult(false, "连接教务失败：${login.message}")
         }
     }
 

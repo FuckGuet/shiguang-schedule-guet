@@ -13,7 +13,15 @@ internal object GuetAcademicErrors {
             "课表页未提供 bizTypeId，无法确认已选课程查询参数" -> "课表页未提供查询所需的 bizTypeId，已停止请求"
             "学生信息页中没有匹配当前学号的 studentId" -> "学生信息未匹配当前账号，已停止请求"
             "会话已过期，请重新登录" -> "会话已过期，请重新登录"
-            else -> "教务响应结构不兼容或请求未通过安全校验，请反馈脱敏日志"
+            "请先选择校区" -> "请先选择校区"
+            "请至少选择一个节次" -> "请至少选择一个节次"
+            else -> {
+                val msg = error.message
+                if (msg != null && SAFE_HTTP_STATUS.matches(msg)) msg
+                else "教务响应结构不兼容或请求未通过安全校验，请反馈脱敏日志"
+            }
         }
     }
+
+    private val SAFE_HTTP_STATUS = Regex("^(空教室接口返回|教务返回|获取教学楼失败（)HTTP \\d{3}）?$")
 }

@@ -5,6 +5,10 @@
     <!-- Common Buttons and Messages -->
     <string name="action_confirm">Confirm</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_previous_week">Previous week</string>
+    <string name="action_next_week">Next week</string>
+    <string name="action_select_date">Select date</string>
+    <string name="action_jump_to_today">Jump to today</string>
     <string name="a11y_save">Save</string>
     <string name="a11y_delete">Delete</string>
     <string name="a11y_edit">Edit</string>
@@ -105,6 +109,16 @@
         <item>Sunday</item>
     </string-array>
 
+
+    <!-- Numeric units -->
+    <string name="unit_year">yr</string>
+    <string name="unit_month">mo</string>
+    <string name="unit_day">d</string>
+    <string name="unit_hour">h</string>
+    <string name="unit_minute">min</string>
+    <string name="unit_second">s</string>
+    <string name="unit_count">pcs</string>
+
     <!-- Notifications and Alarms -->
     <string name="format_week_display">Wk %1$d</string>
     <string name="notification_channel_desc_course_alert">Course reminder notifications</string>
@@ -137,8 +151,6 @@
     <string name="title_course_notification_settings">Course reminder settings</string>
     <string name="section_title_general">General</string>
     <string name="section_title_advanced">Advanced</string>
-    <string name="text_permission_importance_title">Permissions are crucial for Android reminders.</string>
-    <string name="text_permission_importance_detail">To ensure timely reminders, you need to:\n1. Grant exact alarm permission (Android 12+)\n2. Enable app auto-start\n3. Disable battery optimization\n4. Grant Do Not Disturb permission (for auto mode)\n\nPlease manually enable these permissions in the settings below.</string>
     <string name="item_course_reminder">Course reminders</string>
     <string name="item_remind_time_before">Remind before</string>
     <string name="remind_time_minutes_format">%1$s minutes</string>
@@ -150,20 +162,7 @@
     <string name="status_unauthorized">Unauthorized</string>
     <string name="item_background_and_autostart">Background run &amp; Auto-start</string>
     <string name="item_ignore_battery_optimization">Ignore battery optimization</string>
-    <string name="section_title_skip_dates">Skip dates feature</string>
-    <string name="text_skip_dates_experimental">Experimental feature, not guaranteed to work</string>
-    <string name="item_update_holiday_info">Update holiday information</string>
-    <string name="update_holiday_info_hint">May be unstable (holiday info usually published at year-end)</string>
-    <string name="item_clear_skipped_dates">Clear skipped dates</string>
-    <string name="item_view_skipped_dates">View skipped dates</string>
-    <string name="skipped_dates_count_format">%1$d dates</string>
-    <string name="skipped_dates_none">None</string>
-    <string name="toast_holidays_update_success">Holiday information updated successfully!</string>
-    <string name="toast_update_failed">Update failed: %1$s</string>
-    <string name="toast_clear_success">All skipped dates cleared!</string>
-    <string name="toast_clear_failed">Clear failed: %1$s</string>
     <string name="dialog_title_auto_mode_selection">Select auto mode</string>
-    <string name="auto_mode_dnd_permission_warning">(Missing DND permission, DND/Silent may not work)</string>
     <string name="dialog_title_set_remind_time">Set reminder time</string>
     <string name="label_minutes_input">Minutes</string>
     <string name="error_input_empty">Please enter minutes</string>
@@ -171,17 +170,11 @@
     <string name="dialog_title_exact_alarm_permission">Exact alarm permission needed</string>
     <string name="dialog_text_exact_alarm_permission">To ensure reminders arrive on time, please grant exact alarm permission.</string>
     <string name="action_go_to_settings">Go to settings</string>
-    <string name="dialog_title_clear_confirmation">Confirm clear</string>
-    <string name="dialog_text_clear_confirmation">This will permanently delete all skipped dates and cannot be undone. Continue?</string>
     <string name="dialog_title_dnd_permission">Do not disturb permission needed</string>
     <string name="dialog_text_dnd_permission">To enable auto mode during class, please grant Do Not Disturb permission.</string>
     <string name="auto_mode_off">Off</string>
     <string name="auto_mode_dnd">Do not disturb (DND)</string>
     <string name="auto_mode_silent">Silent mode</string>
-    <string name="dialog_title_view_skipped_dates">Skipped reminder dates</string>
-    <string name="text_no_skipped_dates">No skipped dates set.</string>
-    <string name="action_close">Close</string>
-    <string name="toast_notification_permission_denied">Notification permission denied, cannot receive course reminders.</string>
     <string name="item_compat_wearable_sync">Wearable Sync Compatibility</string>
     <string name="desc_compat_wearable_sync">Android 16's dynamic notification updates conflict with some wearable sync apps. Enabling this will improve compatibility but disable real-time "Ongoing" update effects.</string>
 
@@ -520,8 +513,8 @@
     <string name="theme_dark">Dark Mode</string>
     <string name="theme_settings_title">Theme Settings</string>
     <string name="theme_mode_label">Theme Mode</string>
-    <string name="dynamic_color_title">Dynamic Color (Material You)</string>
-    <string name="dynamic_color_desc">Generate color schemes based on system wallpaper (Android 12+ only)</string>
+    <string name="dynamic_color_title">System dynamic colors</string>
+    <string name="dynamic_color_desc">Generate a color scheme automatically from your current system theme</string>
     <string name="custom_color_title">Custom Primary Color</string>
     <string name="light_primary_color">Light Primary Color</string>
     <string name="dark_primary_color">Dark Primary Color</string>
@@ -629,4 +622,89 @@
     <string name="dialog_ssl_warning_title">Security Warning</string>
     <string name="dialog_ssl_warning_message">The certificate for the website you are visiting (%1$s) is untrusted or expired. Continuing may expose your data to security risks. Do you wish to proceed?</string>
     <string name="action_continue_visit">Continue</string>
+    <string name="tray_open_main_window">Open Main Window</string>
+    <string name="tray_close_app">Quit</string>
+    <string name="tray_auto_launch">Launch at login</string>
+    <string name="tray_auto_launch_disabled">Launch at login disabled, tap to fix</string>
+    <string name="section_title_permission">Permissions</string>
+    <string name="item_promoted_notifications">Real-time Updates</string>
+    <string name="dialog_title_notification_permission_denied">Notification Permission Required</string>
+    <string name="dialog_text_notification_permission_denied">To receive class reminders, please allow the app to send notifications.</string>
+    <string name="item_browser_extension_bridge">Browser Extension Bridge</string>
+    <string name="desc_browser_extension_bridge">Configure local bridge port and extension handshake key</string>
+    <string name="section_bridge_service">Bridge Service</string>
+    <string name="label_listen_port">Listen Port</string>
+    <string name="label_handshake_key">Handshake Key</string>
+    <string name="a11y_copy_key">Copy Key</string>
+    <string name="toast_key_copied">Key copied to clipboard</string>
+    <string name="title_set_port">Set Listen Port</string>
+    <string name="label_port">Port</string>
+    <string name="error_input_port">Please enter a port number</string>
+    <string name="desc_port_range">Port Range</string>
+    <string name="desc_bridge_restart_on_change">Bridge service will restart immediately after changes</string>
+    <string name="action_reset_default_port">Reset to Default Port</string>
+    <string name="title_set_api_key">Set Handshake Key</string>
+    <string name="label_key">Key</string>
+    <string name="error_key_empty">Key cannot be empty</string>
+    <string name="desc_key_requirement">Browser extension requires the same key to connect</string>
+    <string name="action_generate_random_key">Generate Random Key</string>
+    <string name="action_push_to_extension">Push to Browser Extension</string>
+    <string name="toast_adapter_not_found">Adapter not found</string>
+    <string name="toast_server_not_running">Bridge service is not running, please check port configuration</string>
+    <string name="toast_no_plugin_connected">No connected browser extension detected, please install and connect first</string>
+    <string name="toast_code_not_found">Adapter code not found, please update the school repository first</string>
+    <string name="toast_push_success_format">Pushed to %1$d browser extension(s)</string>
+    <string name="toast_push_failed_format">Push failed: %1$s</string>
+    <string name="a11y_expand">Expand</string>
+    <string name="a11y_collapse">Collapse</string>
+    <string name="a11y_decrease">Decrease</string>
+    <string name="a11y_increase">Increase</string>
+    <string name="item_auto_mode_time_offset">Auto mode time offset</string>
+    <string name="item_auto_mode_start_advance">Enter mode earlier</string>
+    <string name="desc_auto_mode_start_advance">Minutes before class starts</string>
+    <string name="item_auto_mode_end_delay">Exit mode later</string>
+    <string name="desc_auto_mode_end_delay">Minutes after class ends</string>
+    <string name="title_calendar_service">Calendar Service</string>
+    <string name="section_calendar_tools">Tools</string>
+    <string name="item_export_ics">Export ICS File</string>
+    <string name="desc_export_ics">Export ICS file, tap to generate a file with the specified reminder time</string>
+    <string name="item_write_local_calendar">Write to Local Calendar Account</string>
+    <string name="desc_write_local_calendar">Write the current timetable to the system calendar account</string>
+    <string name="item_caldav_sync">CalDAV Sync</string>
+    <string name="desc_caldav_sync">Upload the current timetable to the CalDAV server</string>
+    <string name="item_caldav_config">CalDAV Settings</string>
+    <string name="desc_caldav_unconfigured">CalDAV server not configured</string>
+    <string name="label_caldav_password">Password</string>
+    <string name="action_test_connection">Test Connection</string>
+    <string name="action_testing">Testing...</string>
+    <string name="toast_caldav_sync_success">CalDAV sync successful</string>
+    <string name="toast_caldav_sync_failed">CalDAV sync failed: %1$s</string>
+    <string name="toast_caldav_test_success">CalDAV connection test successful</string>
+    <string name="toast_caldav_test_failed">CalDAV connection test failed: %1$s</string>
+    <string name="toast_caldav_config_saved">CalDAV settings saved</string>
+    <string name="toast_save_failed">Save failed: %1$s</string>
+    <string name="toast_unknown_error">Unknown error</string>
+    <string name="error_caldav_url_empty">CalDAV server address is empty</string>
+    <string name="error_caldav_url_empty_config">CalDAV server address is empty, please configure and save</string>
+    <string name="error_caldav_upload_failed">Calendar \"%1$s\" upload failed: %2$s</string>
+    <string name="desc_calendar_service_entry">Calendar tools and services</string>
+    <string name="label_calendar_sync_target_local">Local Calendar Account</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV Account</string>
+    <string name="title_sync_service_settings">Sync Service Settings</string>
+    <string name="desc_sync_service_settings">Choose services for automatic sync</string>
+    <string name="a11y_browser_extension">Extension</string>
+    <string name="a11y_close">Close</string>
+    <string name="title_shiguang_extension">ShiGuang Extension</string>
+    <string name="desc_browser_extension_intro">A browser extension for ShiGuang, built with WXT.</string>
+    <string name="desc_browser_extension_feature_export">Run academic-affairs adapter scripts in the browser, parse timetable data, then export to a local JSON file or push to the ShiGuang desktop app.</string>
+    <string name="desc_browser_extension_feature_dev">Write and debug adapter scripts, and preview results right away, without setting up a desktop app environment.</string>
+    <string name="title_install_to_chrome">Install to Chrome</string>
+    <string name="desc_install_chrome">For Google Chrome</string>
+    <string name="title_install_to_edge">Install to Edge</string>
+    <string name="desc_install_edge">For Microsoft Edge</string>
+    <string name="title_install_to_firefox">Install to Firefox</string>
+    <string name="desc_install_firefox">For Mozilla Firefox</string>
+    <string name="title_download_package">Download package</string>
+    <string name="desc_download_package">Get the extension package from GitHub Releases</string>
+
 </resources>

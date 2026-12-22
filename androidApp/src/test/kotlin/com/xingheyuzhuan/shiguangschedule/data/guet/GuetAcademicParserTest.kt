@@ -3,7 +3,7 @@ package com.xingheyuzhuan.shiguangschedule.data.guet
 import org.junit.Assert.*
 import org.junit.Test
 
-/** 人工构造的协议样例测试，不声称是真机响应回放。 */
+/** 人工构造的本科新一代教务协议样例测试，不声称是真机响应回放。 */
 class GuetAcademicParserTest {
     @Test fun studentIdMustMatchCurrentAccount() {
         val html = """<script>var studentsList = [{"id":111,"code":"other"},{"id":222,"code":"test-user"}];</script>"""
@@ -16,6 +16,23 @@ class GuetAcademicParserTest {
 
     @Test fun invalidStudentIdRejected() {
         assertFailure { GuetAcademicParser.studentId("<script>studentsList = [{\"id\":\"../other\",\"code\":\"self\"}];</script>", "self") }
+    }
+
+    @Test fun studentIdRedirectFallbackRequiresMatchingUsername() {
+        assertEquals("23456", GuetAcademicParser.studentIdFromRedirect("/student/for-std/student-info/info/23456", "<p>学号: 230010101</p>", "230010101"))
+        assertNull(GuetAcademicParser.studentIdFromRedirect("/student/for-std/student-info/info/23456", "<p>其他用户</p>", "230010101"))
+        assertNull(GuetAcademicParser.studentIdFromRedirect("/student/for-std/student-info", "<p>230010101</p>", "230010101"))
+    }
+
+    @Test fun ssoTokenAndMultipleStudentsResolveCorrectly() {
+        val token = GuetAcademicParser.ssoToken("""<script>location='https://bkjwtest.guet.edu.cn/course-selection/?token=abc.def-123';</script>""")
+        assertEquals("abc.def-123", token)
+        val raw = """{"result":0,"data":[{"id":999,"code":"other"},{"id":888,"code":"230010101","nameZh":"张三","department":{"nameZh":"计算机学院"},"major":{"nameZh":"软件工程"},"adminclass":{"nameZh":"23001"},"grade":"2023"}]}"""
+        assertEquals("888", GuetAcademicParser.studentIdFromMultipleStudents(raw, "230010101"))
+        val profile = GuetAcademicParser.studentProfileFromApi(raw, "230010101").single()
+        assertEquals("张三", profile.title)
+        assertEquals("计算机学院", profile.fields.toMap()["学院"])
+        assertEquals("软件工程", profile.fields.toMap()["专业"])
     }
 
     @Test fun gradesKeepPublishedGradeAndDetails() {
@@ -38,13 +55,15 @@ class GuetAcademicParserTest {
         assertTrue(GuetAcademicParser.grades("""{"semesterId2studentGrades":{}}""").isEmpty())
     }
 
-    @Test fun selectedCourseParametersComeFromPage() {
+    @Test fun selectedCourseParametersComeFromPageOrValidatedFallback() {
         val path = GuetAcademicParser.selectedCoursePath("""<script>var dataId = 123; var bizTypeId = 2;</script>""", "321")
         assertEquals("student/for-std/course-table/get-data?dataId=123&bizTypeId=2&semesterId=321", path)
-        assertFalse(path.contains("67651"))
+
+        val fallback = GuetAcademicParser.selectedCoursePath("<html></html>", "321", fallbackStudentId = "456")
+        assertEquals("student/for-std/course-table/get-data?dataId=456&bizTypeId=2&semesterId=321", fallback)
     }
 
-    @Test fun missingSelectedCourseParametersFailClosed() {
+    @Test fun missingSelectedCourseParametersFailClosedWithoutFallback() {
         assertFailure { GuetAcademicParser.selectedCoursePath("<html></html>", "321") }
         assertFailure { GuetAcademicParser.selectedCoursePath("<script>dataId=123;bizTypeId=2;</script>", "../x") }
     }
@@ -54,6 +73,26 @@ class GuetAcademicParserTest {
         assertEquals("英语", row.title)
         assertEquals("E01", row.fields.toMap()["课程代码"])
         assertEquals("2", row.fields.toMap()["学分"])
+    }
+
+    @Test fun allSchoolCoursesParsesRowsAndTotalCount() {
+        val raw = """{"data":[{"code":"CS101.01","course":{"nameZh":"数据结构","code":"CS101","credits":3.5},"teacherAssignmentList":[{"name":"李四"},{"name":"王五"}],"stdCount":45,"limitCount":60,"openDepartment":{"nameZh":"计算机学院"},"dateTimePlacePersonText":{"textZh":"周一 1-2节 花江11教"}}],"_page_":{"totalRows":4682}}"""
+        val (entries, total) = GuetAcademicParser.allSchoolCourses(raw)
+        assertEquals(4682, total)
+        assertEquals(1, entries.size)
+        val row = entries.single()
+        assertEquals("数据结构", row.title)
+        assertEquals("CS101.01 · 李四、王五", row.subtitle)
+        assertEquals("45 / 60", row.fields.toMap()["人数/上限"])
+        assertEquals("周一 1-2节 花江11教", row.fields.toMap()["时间地点"])
+    }
+
+    @Test fun semestersSupportsAllSemestersAndSelectSemester() {
+        val html1 = """<select id="allSemesters"><option value="321">2026-2027 第一学期</option><option value="123">2025-2026 第二学期</option><option value="bad">异常</option></select>"""
+        assertEquals(listOf(GuetAcademicSemester("321", "2026-2027 第一学期"), GuetAcademicSemester("123", "2025-2026 第二学期")), GuetAcademicParser.semesters(html1))
+
+        val html2 = """<select id="semester"><option value="321">2026-2027 第一学期</option></select>"""
+        assertEquals(listOf(GuetAcademicSemester("321", "2026-2027 第一学期")), GuetAcademicParser.semesters(html2))
     }
 
     @Test fun examTypeIdsAreNumericAndDeduplicated() {
@@ -104,55 +143,11 @@ class GuetAcademicParserTest {
         assertFailure { GuetAcademicParser.studentId("""<script>studentsList=[{id:222,id:333,code:'self'}];</script>""", "self") }
     }
 
-    @Test fun allSemestersMatchesApkMergeInsteadOfGuessingCurrentTerm() {
-        val html = """<select id="allSemesters"><option value="321">2026-2027 第一学期</option><option value="123">2025-2026 第二学期</option><option value="bad">异常</option></select>"""
-        assertEquals(listOf(GuetAcademicSemester("321", "2026-2027 第一学期"), GuetAcademicSemester("123", "2025-2026 第二学期")), GuetAcademicParser.semesters(html))
-        assertFailure { GuetAcademicParser.currentSemesterId(html) }
-    }
-
     @Test fun exceptionMessagesNeverExposeResponseFragments() {
         val secret = "JSON input: [{'code':'private-student','cookie':'private-cookie'}]"
         assertFalse(GuetAcademicErrors.message(IllegalArgumentException(secret)).contains("private"))
         assertFalse(GuetAcademicErrors.message(kotlinx.serialization.SerializationException(secret)).contains("private"))
         assertFalse(GuetAcademicErrors.message(java.io.IOException(secret)).contains("private"))
-    }
-
-    @Test fun levelScoresMatchApkFieldMeaning() {
-        val row = GuetAcademicParser.levelScores("""{"success":true,"total":1,"data":[{"term":"20261","code":"CET4","stage":510,"score":82,"card":"sample"}]}""").single()
-        assertEquals("510", row.fields.toMap()["考试成绩"])
-        assertEquals("82", row.fields.toMap()["折算成绩"])
-    }
-
-    @Test fun legacyResponsesFailClosed() {
-        assertFailure { GuetAcademicParser.levelScores("""{"data":[]}""") }
-        assertFailure { GuetAcademicParser.levelScores("""{"success":false,"data":[]}""") }
-        assertFailure { GuetAcademicParser.levelScores("""{"success":true,"data":[{}]}""") }
-        assertFailure { GuetAcademicParser.makeupExams("""{"success":true,"data":[42]}""") }
-        assertTrue(GuetAcademicParser.levelScores("""{"success":true,"data":[]}""").isEmpty())
-    }
-
-    @Test fun makeupKeepsPublishedFieldsWithoutInventingTime() {
-        val row = GuetAcademicParser.makeupExams("""{"success":true,"data":[{"term":"20261","cname":"数学","courseno":"M1","examdate":"2026-12-01","kssj":"08:30","croomno":"101","lb":"补考"}]}""").single()
-        assertEquals("数学", row.title)
-        assertEquals("08:30", row.fields.toMap()["时间"])
-        val pending = GuetAcademicParser.makeupExams("""{"success":true,"data":[{"term":"20261","cname":"待安排"}]}""").single()
-        assertFalse(pending.fields.toMap().containsKey("时间"))
-    }
-
-    @Test fun classroomPolicyRejectsUnverifiedRequests() {
-        val policy = GuetClassroomPolicy
-        assertTrue(policy.allows(policy.URL, "GET", true))
-        assertTrue(policy.allows("https://bkjwtest.guet.edu.cn/static/main.js", "GET", false))
-        listOf("http://bkjwtest.guet.edu.cn/student/for-std/room-free",
-            "https://bkjwtest.guet.edu.cn.evil.test/student/for-std/room-free",
-            "https://bkjwtest.guet.edu.cn/student/GenCXCY",
-            "https://bkjwtest.guet.edu.cn/static/../student/getbk",
-            "https://bkjwtest.guet.edu.cn/static/%2e%2e/main.js").forEach {
-            assertFalse(policy.allows(it, "GET", false))
-        }
-        assertFalse(policy.allows(policy.URL, "POST", true))
-        assertFalse(policy.allows(policy.URL, "DELETE", false))
-        assertFalse(policy.allows("https://bkjwtest.guet.edu.cn/static/main.js", "GET", true))
     }
 
     private fun assertFailure(block: () -> Unit) {

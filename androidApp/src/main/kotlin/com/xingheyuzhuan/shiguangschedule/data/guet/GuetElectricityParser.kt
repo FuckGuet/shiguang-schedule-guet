@@ -20,9 +20,9 @@ object GuetElectricityParser {
         val document = Jsoup.parse(html)
         val title = document.title().trim().takeIf(String::isNotEmpty)?.take(160)
         val challenge = Regex("真人检测|自动检测请求|安全验证|访问验证|captcha|challenge", RegexOption.IGNORE_CASE)
-            .containsMatchIn(document.body()?.text().orEmpty())
+            .containsMatchIn(document.body().text())
         document.select("script, style, [hidden], [style*=display: none], [style*=display:none]").remove()
-        val text = document.body()?.text().orEmpty().replace(Regex("\\s+"), " ").trim().take(2_000)
+        val text = document.body().text().replace(Regex("\\s+"), " ").trim().take(2_000)
         val message = text.ifBlank { "学校返回了空白网页（HTTP 200），没有电费记录。" }
         return GuetElectricityPage(title, message, challenge)
     }

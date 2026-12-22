@@ -6,12 +6,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.xingheyuzhuan.shiguangschedule.ui.theme.DefaultThemeColor
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.StringResource
 import shiguangschedule.shared.generated.resources.Res
+import shiguangschedule.shared.generated.resources.label_calendar_sync_target_caldav
+import shiguangschedule.shared.generated.resources.label_calendar_sync_target_local
 import shiguangschedule.shared.generated.resources.nav_course_schedule
 import shiguangschedule.shared.generated.resources.nav_today_schedule
 import shiguangschedule.shared.generated.resources.theme_dark
@@ -43,26 +46,6 @@ data class Holiday(
     val isHoliday: Boolean = true,
     val dates: Set<LocalDate> = emptySet()
 )
-
-/**
- * 上课时的自动化控制模式枚举
- */
-enum class AutoControlMode(val value: String) {
-    /** 请勿打扰模式 */
-    DND("DND"),
-
-    /** 静音模式 */
-    SILENT("SILENT");
-
-    companion object {
-        /**
-         * 根据字符串获取对应的枚举值，如果匹配失败则返回默认的 DND 模式
-         */
-        fun fromString(value: String?): AutoControlMode {
-            return entries.find { it.value == value } ?: DND
-        }
-    }
-}
 
 /**
  * 可选的启动页面枚举
@@ -101,6 +84,16 @@ enum class AppThemeMode(val value: String, val labelRes: StringResource) {
     }
 }
 
+/** 日历自动同步目标服务。 */
+enum class CalendarSyncTarget(val value: String, val labelRes: StringResource) {
+    LOCAL_CALENDAR("local_calendar", Res.string.label_calendar_sync_target_local),
+    CALDAV("caldav", Res.string.label_calendar_sync_target_caldav);
+
+    companion object {
+        fun fromString(value: String?): CalendarSyncTarget? = entries.find { it.value == value }
+    }
+}
+
 /**
  * 应用全局设置业务模型（DataStore 专用）
  * 集中管理业务字段、存储键 (Keys) 以及默认值。
@@ -117,19 +110,6 @@ data class AppSettingsModel(
 
     /** 节假日及调休列表 */
     val holidays: List<Holiday> = emptyList(),
-
-    /** 自动化模式的总开关 */
-    val autoModeEnabled: Boolean = false,
-
-    /** 自动化控制的具体模式，限定为 [AutoControlMode] */
-    val autoControlMode: AutoControlMode = AutoControlMode.DND,
-
-    /**
-     * 兼容穿戴设备同步通知的开关
-     * true: 开启兼容模式（关闭 Ongoing，方便手环抓取）
-     * false: 关闭兼容模式（默认，使用 Android 16 实时更新特性）
-     */
-    val compatWearableSync: Boolean = false,
 
     /** 是否显示非本周课程 */
     val showNonCurrentWeekCourses: Boolean = false,
@@ -157,6 +137,9 @@ data class AppSettingsModel(
 
     /** 开发者功能总开关（默认关闭） */
     val developerModeEnabled: Boolean = false,
+
+    /** 日历自动同步启用的服务集合（空集表示关闭） */
+    val autoSyncCalendarTargets: Set<CalendarSyncTarget> = emptySet(),
 ) {
     /**
      * 将 DataStore 的 Key 定义在伴生对象中。
@@ -172,12 +155,19 @@ data class AppSettingsModel(
         val KEY_REMIND_BEFORE_MINUTES = intPreferencesKey("remind_before_minutes")
         /** 节假日及调休列表 JSON 字符串的存储键 */
         val KEY_HOLIDAYS_JSON = stringPreferencesKey("holidays_json")
+
+        @Deprecated("已迁移至 AndroidAppSettingsModel，将在下个版本移除")
         /** 自动化模式总开关的存储键 */
         val KEY_AUTO_MODE_ENABLED = booleanPreferencesKey("auto_mode_enabled")
+
+        @Deprecated("已迁移至 AndroidAppSettingsModel，将在下个版本移除")
         /** 自动化控制具体模式的存储键 */
         val KEY_AUTO_CONTROL_MODE = stringPreferencesKey("auto_control_mode")
+
+        @Deprecated("已迁移至 AndroidAppSettingsModel，将在下个版本移除")
         /** 兼容穿戴设备同步通知开关的存储键 */
         val KEY_COMPAT_WEARABLE_SYNC = booleanPreferencesKey("compat_wearable_sync")
+
         /** 是否显示非本周课程的存储键 */
         val KEY_SHOW_NON_CURRENT_WEEK_COURSES = booleanPreferencesKey("show_non_current_week_courses")
         /** 应用启动页面的存储键 */
@@ -196,6 +186,8 @@ data class AppSettingsModel(
         val KEY_BACKGROUND_IMAGE_PATH_DARK = stringPreferencesKey("background_image_path_dark")
         /** 开发者模式总开关的存储键 */
         val KEY_DEVELOPER_MODE_ENABLED = booleanPreferencesKey("developer_mode_enabled")
+        /** 日历自动同步目标服务集合的存储键 */
+        val KEY_AUTO_SYNC_CALENDAR_TARGETS = stringSetPreferencesKey("auto_sync_calendar_targets")
 
         /**
          * 允许备份的 DataStore 键集合白名单。
@@ -229,9 +221,6 @@ data class AppSettingsModel(
                 reminderEnabled = prefs[KEY_REMINDER_ENABLED] ?: d.reminderEnabled,
                 remindBeforeMinutes = prefs[KEY_REMIND_BEFORE_MINUTES] ?: d.remindBeforeMinutes,
                 holidays = parsedHolidays,
-                autoModeEnabled = prefs[KEY_AUTO_MODE_ENABLED] ?: d.autoModeEnabled,
-                autoControlMode = AutoControlMode.fromString(prefs[KEY_AUTO_CONTROL_MODE]),
-                compatWearableSync = prefs[KEY_COMPAT_WEARABLE_SYNC] ?: d.compatWearableSync,
                 showNonCurrentWeekCourses = prefs[KEY_SHOW_NON_CURRENT_WEEK_COURSES] ?: d.showNonCurrentWeekCourses,
                 startScreen = prefs[KEY_START_SCREEN]?.let { StartScreen.fromString(it) } ?: d.startScreen,
                 themeMode = prefs[KEY_THEME_MODE]?.let { AppThemeMode.fromString(it) } ?: d.themeMode,
@@ -245,6 +234,8 @@ data class AppSettingsModel(
                     dark = prefs[KEY_BACKGROUND_IMAGE_PATH_DARK] ?: d.backgroundImagePath.dark
                 ),
                 developerModeEnabled = prefs[KEY_DEVELOPER_MODE_ENABLED] ?: d.developerModeEnabled,
+                autoSyncCalendarTargets = (prefs[KEY_AUTO_SYNC_CALENDAR_TARGETS] ?: emptySet())
+                    .mapNotNull { CalendarSyncTarget.fromString(it) }.toSet(),
             )
         }
     }

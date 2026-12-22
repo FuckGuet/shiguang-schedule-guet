@@ -7,6 +7,5 @@
     </base-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">sdcx.guet.edu.cn</domain>
-        <domain includeSubdomains="false">yjsjy.guet.edu.cn</domain>
     </domain-config>
 </network-security-config>

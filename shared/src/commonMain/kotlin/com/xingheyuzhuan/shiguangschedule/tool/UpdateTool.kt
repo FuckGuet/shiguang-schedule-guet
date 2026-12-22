@@ -14,8 +14,7 @@ import kotlinx.serialization.json.Json
 import org.koin.core.annotation.Single
 
 enum class UpdatePlatform(val title: String) {
-    GITEE("Gitee 镜像 (推荐)"),
-    GITHUB("GitHub 官方")
+    GITHUB("GitHub Releases (FuckGuet/shiguang-schedule-guet)")
 }
 
 sealed class UpdateStatus {
@@ -61,8 +60,7 @@ class UpdateChecker(
     private val httpClient: HttpClient = defaultHttpClient
 ) {
     companion object {
-        private const val GITHUB_REPO = "XingHeYuZhuan/shiguangschedule"
-        private const val GITEE_REPO = "XingHeYuZhuan-gh/shiguangschedule"
+        const val GITHUB_REPO = "FuckGuet/shiguang-schedule-guet"
 
         val defaultHttpClient by lazy {
             HttpClient {
@@ -74,10 +72,29 @@ class UpdateChecker(
                 }
             }
         }
+
+        /**
+         * 比较版本号：判断 latest 是否大于 current（支持 2.2.0-guet.44 等带后缀版本）。
+         */
+        internal fun isNewerVersion(latest: String, current: String): Boolean {
+            val latestParts = latest.removePrefix("v").removePrefix("V").trim()
+                .split('.', '-').mapNotNull { it.toIntOrNull() }
+            val currentParts = current.removePrefix("v").removePrefix("V").trim()
+                .split('.', '-').mapNotNull { it.toIntOrNull() }
+
+            val maxLen = maxOf(latestParts.size, currentParts.size)
+            for (i in 0 until maxLen) {
+                val l = latestParts.getOrElse(i) { 0 }
+                val c = currentParts.getOrElse(i) { 0 }
+                if (l > c) return true
+                if (l < c) return false
+            }
+            return false
+        }
     }
 
     suspend fun checkUpdate(
-        platform: UpdatePlatform,
+        platform: UpdatePlatform = UpdatePlatform.GITHUB,
         currentVersionName: String
     ): UpdateStatus = withContext(Dispatchers.IO) {
         if (!PlatformUpdateStrategy.isUpdateSupported) {
@@ -87,13 +104,12 @@ class UpdateChecker(
         try {
             val apiUrl = when (platform) {
                 UpdatePlatform.GITHUB -> "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
-                UpdatePlatform.GITEE -> "https://gitee.com/api/v5/repos/$GITEE_REPO/releases/latest"
             }
 
             val response = httpClient.get(apiUrl).body<ApiReleaseResponse>()
 
             if (response.tagName.isBlank()) {
-                return@withContext UpdateStatus.Error("远程数据异常，请更换仓库重试")
+                return@withContext UpdateStatus.Error("未获取到有效发布版本，请稍后重试")
             }
 
             val latestVersion = response.tagName.removePrefix("v").removePrefix("V").trim()
@@ -107,14 +123,8 @@ class UpdateChecker(
 
             val (targetUrl, isDirectDownload) = if (!downloadUrl.isNullOrEmpty()) {
                 Pair(downloadUrl, true)
-            } else if (response.tagName.isNotEmpty()) {
-                val fallbackTagUrl = when (platform) {
-                    UpdatePlatform.GITHUB -> "https://github.com/$GITHUB_REPO/releases/tag/${response.tagName}"
-                    UpdatePlatform.GITEE -> "https://gitee.com/$GITEE_REPO/releases/tag/${response.tagName}"
-                }
-                Pair(fallbackTagUrl, false)
             } else {
-                return@withContext UpdateStatus.Error("远程数据异常，请更换仓库重试")
+                Pair("https://github.com/$GITHUB_REPO/releases/tag/${response.tagName}", false)
             }
 
             UpdateStatus.Found(
@@ -123,27 +133,9 @@ class UpdateChecker(
                 targetUrl = targetUrl,
                 isDirectDownload = isDirectDownload
             )
-
         } catch (_: Exception) {
-            UpdateStatus.Error("远程数据异常，请更换仓库重试")
+            UpdateStatus.Error("检查更新失败，请检查网络连接或前往 GitHub 仓库查看")
         }
-    }
-
-    /**
-     * 比较版本号：判断 latest 是否大于 current
-     */
-    private fun isNewerVersion(latest: String, current: String): Boolean {
-        val latestParts = latest.split('.', '-').mapNotNull { it.toIntOrNull() }
-        val currentParts = current.split('.', '-').mapNotNull { it.toIntOrNull() }
-
-        val maxLen = maxOf(latestParts.size, currentParts.size)
-        for (i in 0 until maxLen) {
-            val l = latestParts.getOrElse(i) { 0 }
-            val c = currentParts.getOrElse(i) { 0 }
-            if (l > c) return true
-            if (l < c) return false
-        }
-        return false
     }
 
     fun launchUpdate(targetUrl: String) {

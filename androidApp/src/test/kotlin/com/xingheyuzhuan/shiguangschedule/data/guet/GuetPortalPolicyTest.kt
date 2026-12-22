@@ -4,21 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GuetPortalPolicyTest {
-    @Test fun separatesEveryAuthenticationAndCoursesProfile() {
-        val protected = GuetServicePortal.entries.filterNot { it == GuetServicePortal.ELECTRICITY_PAYMENT || it == GuetServicePortal.CLASSROOM }
-            .map { it.hosts }
-        assertEquals(GuetServicePortal.entries.size - 2, protected.size)
+    @Test fun exposesOnlyUndergraduateAndElectricityPortals() {
+        assertEquals(
+            setOf(
+                GuetServicePortal.UNDERGRADUATE_CAS,
+                GuetServicePortal.UNDERGRADUATE_LDAP,
+                GuetServicePortal.ELECTRICITY_PAYMENT
+            ),
+            GuetServicePortal.entries.toSet()
+        )
         assertFalse(GuetServicePortal.UNDERGRADUATE_LDAP.hosts.contains("courses.guet.edu.cn"))
-        assertFalse(GuetServicePortal.COURSES.hosts.contains("bkjwtest.guet.edu.cn"))
-        assertFalse(GuetServicePortal.POSTGRADUATE_DIRECT.hosts.contains("guetcob.com"))
+        assertFalse(GuetServicePortal.UNDERGRADUATE_LDAP.hosts.contains("yjsjy.guet.edu.cn"))
     }
 
     @Test fun admitsOnlyHttpsExactHostsAndPorts() {
-        assertTrue(GuetPortalPolicy.allows(GuetServicePortal.COURSES, "https://courses.guet.edu.cn/path"))
-        assertTrue(GuetPortalPolicy.allows(GuetServicePortal.COURSES, "https://identity.guet.edu.cn/auth"))
-        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.COURSES, "http://courses.guet.edu.cn/path"))
-        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.COURSES, "https://courses.guet.edu.cn.evil.test/path"))
-        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.COURSES, "https://user@courses.guet.edu.cn/path"))
-        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.COURSES, "https://courses.guet.edu.cn:444/path"))
+        assertTrue(GuetPortalPolicy.allows(GuetServicePortal.UNDERGRADUATE_LDAP, "https://bkjwtest.guet.edu.cn/student/ldap/login"))
+        assertTrue(GuetPortalPolicy.allows(GuetServicePortal.UNDERGRADUATE_CAS, "https://identity.guet.edu.cn/auth"))
+        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.UNDERGRADUATE_LDAP, "http://bkjwtest.guet.edu.cn/student/ldap/login"))
+        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.UNDERGRADUATE_LDAP, "https://bkjwtest.guet.edu.cn.evil.test/path"))
+        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.UNDERGRADUATE_LDAP, "https://user@bkjwtest.guet.edu.cn/path"))
+        assertFalse(GuetPortalPolicy.allows(GuetServicePortal.UNDERGRADUATE_LDAP, "https://bkjwtest.guet.edu.cn:444/path"))
     }
 }

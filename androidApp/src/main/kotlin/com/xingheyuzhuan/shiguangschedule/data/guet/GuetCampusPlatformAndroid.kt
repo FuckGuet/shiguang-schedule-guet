@@ -14,11 +14,6 @@ class GuetCampusPlatformAndroid(private val context: Context) : GuetCampusPlatfo
         val activity = when (portal) {
             GuetServicePortal.UNDERGRADUATE_CAS -> com.xingheyuzhuan.shiguangschedule.GuetUndergraduateCasActivity::class.java
             GuetServicePortal.UNDERGRADUATE_LDAP -> com.xingheyuzhuan.shiguangschedule.GuetUndergraduateLdapActivity::class.java
-            GuetServicePortal.LEGACY_ACADEMIC -> com.xingheyuzhuan.shiguangschedule.GuetLegacyAcademicActivity::class.java
-            GuetServicePortal.POSTGRADUATE_CAS -> com.xingheyuzhuan.shiguangschedule.GuetPostgraduateCasActivity::class.java
-            GuetServicePortal.POSTGRADUATE_DIRECT -> com.xingheyuzhuan.shiguangschedule.GuetPostgraduateDirectActivity::class.java
-            GuetServicePortal.COURSES -> com.xingheyuzhuan.shiguangschedule.GuetCoursesActivity::class.java
-            GuetServicePortal.CLASSROOM -> com.xingheyuzhuan.shiguangschedule.GuetClassroomPortalActivity::class.java
             GuetServicePortal.ELECTRICITY_PAYMENT -> null
         }
         val intent = if (activity != null) Intent(context, activity)

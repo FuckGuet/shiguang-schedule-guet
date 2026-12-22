@@ -13,7 +13,7 @@ import java.net.URI
 /**
  * GUET 专版：教务会话过期后的自动重新登录（含验证码 OCR）。
  *
- * 协议逆向自 GUET课程表 v7.36.2（`login/LoginPartially.loginAASSupWisdomUsingLDAP`，行 1626-1745）：
+ * 协议流程（本科新一代教务 LDAP 登录）：
  *
  * ```
  * 1) GET  {base}/student/ldap/login             → HTML；正则 \bNEED_CAPTCHA\s*=\s*true\b 判断是否需要验证码
@@ -76,20 +76,22 @@ class GuetAutoLogin(
             val needCaptcha = NEED_CAPTCHA.containsMatchIn(loginPage)
             Log.d(TAG, "$host NEED_CAPTCHA=$needCaptcha")
 
-            // 情况一：不需要验证码，直接尝试
+            // 情况一：初始页面未要求验证码，直接尝试；若服务端动态要求验证码，则保留当前 jar 会话 Cookie 无缝转入 OCR 重试。
             if (!needCaptcha) {
-                return when (val result = postLogin(host, username, password, captcha = "", jar = jar)) {
+                when (val result = postLogin(host, username, password, captcha = "", jar = jar)) {
                     is PostResult.Ok -> {
                         seedWebViewCookies(host, jar)
-                        Outcome.Success(result.cookieHeader, host)
+                        return Outcome.Success(result.cookieHeader, host)
                     }
-                    is PostResult.Rejected -> classifyRejection(result.message)
-                    is PostResult.Error -> Outcome.Failed(result.message)
-                    PostResult.CaptchaWrong -> Outcome.CaptchaRequired
+                    is PostResult.Rejected -> return classifyRejection(result.message)
+                    is PostResult.Error -> return Outcome.Failed(result.message)
+                    PostResult.CaptchaWrong -> {
+                        Log.d(TAG, "$host 首次提交后动态要求验证码，保留会话 Cookie 转入 OCR 重试")
+                    }
                 }
             }
 
-            // 情况二：需要验证码 → 逐次识别重试（每次换新验证码）
+            // 情况二：需要验证码 → 逐次识别重试（保留会话 Cookie，每次换新验证码）
             repeat(MAX_CAPTCHA_ATTEMPTS) { attempt ->
                 val captchaBytes = requestBytes("$host/student/ldap/login-captcha?d=${System.currentTimeMillis()}", jar)
                     ?: return Outcome.Failed("验证码图片获取失败（尝试 ${attempt + 1}）")
@@ -159,7 +161,8 @@ class GuetAutoLogin(
         }
 
         val message = json.optString("message", "")
-        return if (message.contains("验证码") && message.contains("误")) {
+        val dynamicNeedCaptcha = json.optBoolean("needCaptcha", false)
+        return if (dynamicNeedCaptcha || (message.contains("验证码") && message.contains("误"))) {
             PostResult.CaptchaWrong
         } else {
             PostResult.Rejected(message)

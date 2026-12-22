@@ -5,6 +5,10 @@
     <!-- 通用按鈕和提示資訊 -->
     <string name="action_confirm">確定</string>
     <string name="action_cancel">取消</string>
+    <string name="action_previous_week">上一週</string>
+    <string name="action_next_week">下一週</string>
+    <string name="action_select_date">選擇日期</string>
+    <string name="action_jump_to_today">回到今天</string>
     <string name="a11y_save">儲存</string>
     <string name="a11y_delete">刪除</string>
     <string name="a11y_edit">編輯</string>
@@ -79,7 +83,7 @@
     <string name="label_courses_overlap">%1$d門重疊</string>
     <string name="course_time_sections_count">(%1$s節)</string>
     <string name="title_select_week">選擇週次</string>
-    <string name="title_current_week">第 %1$s 週</string>
+    <string name="title_current_week">第%1$s週</string>
     <string name="title_vacation">假期中</string>
     <string name="status_semester_ended">學期已結束 %1$d 天</string>
     <string name="status_week_calc_error">週次計算錯誤</string>
@@ -103,6 +107,15 @@
         <item>週六</item>
         <item>週日</item>
     </string-array>
+
+    <!-- 數字單位 -->
+    <string name="unit_year">年</string>
+    <string name="unit_month">月</string>
+    <string name="unit_day">日</string>
+    <string name="unit_hour">小時</string>
+    <string name="unit_minute">分鐘</string>
+    <string name="unit_second">秒</string>
+    <string name="unit_count">個</string>
     
     <!-- 通知與鬧鐘 -->
     <string name="format_week_display">%1$d週</string>
@@ -136,8 +149,6 @@
     <string name="title_course_notification_settings">課程提醒設定</string>
     <string name="section_title_general">一般</string>
     <string name="section_title_advanced">進階</string>
-    <string name="text_permission_importance_title">權限設定對於 Android 提醒非常重要</string>
-    <string name="text_permission_importance_detail">為了確保提醒準時送達，你需要：\n1. 授予精確鬧鐘權限 (Android 12及以上)\n2. 開啟應用程式的自動啟動權限\n3. 關閉應用程式的電池最佳化功能\n4. 授予勿擾模式權限（用於自動模式切換）\n\n請在下方的設定項目中手動開啟這些權限。</string>
     <string name="item_course_reminder">課程提醒</string>
     <string name="item_remind_time_before">提前提醒時間</string>
     <string name="remind_time_minutes_format">%1$s 分鐘</string>
@@ -149,20 +160,7 @@
     <string name="status_unauthorized">未授權</string>
     <string name="item_background_and_autostart">背景執行和自動啟動</string>
     <string name="item_ignore_battery_optimization">忽略電池最佳化</string>
-    <string name="section_title_skip_dates">跳過日期功能</string>
-    <string name="text_skip_dates_experimental">實驗性功能，不保證一定有效</string>
-    <string name="item_update_holiday_info">更新節假日資訊</string>
-    <string name="update_holiday_info_hint">可能不穩定（一般情況下只有年底才公布下一年的節假日資訊）</string>
-    <string name="item_clear_skipped_dates">清空跳過日期</string>
-    <string name="item_view_skipped_dates">檢視跳過的日期</string>
-    <string name="skipped_dates_count_format">%1$d 個日期</string>
-    <string name="skipped_dates_none">無</string>
-    <string name="toast_holidays_update_success">節假日資訊更新成功！</string>
-    <string name="toast_update_failed">更新失敗：%1$s</string>
-    <string name="toast_clear_success">已清空所有跳過日期！</string>
-    <string name="toast_clear_failed">清空失敗：%1$s</string>
     <string name="dialog_title_auto_mode_selection">上課自動模式選擇</string>
-    <string name="auto_mode_dnd_permission_warning">（缺少勿擾權限，啟用勿擾/靜音可能無效）</string>
     <string name="dialog_title_set_remind_time">設定提前提醒時間</string>
     <string name="label_minutes_input">分鐘數</string>
     <string name="error_input_empty">請輸入分鐘數</string>
@@ -170,17 +168,11 @@
     <string name="dialog_title_exact_alarm_permission">需要精確鬧鐘權限</string>
     <string name="dialog_text_exact_alarm_permission">為了確保提醒能在準確時間送達，請授予精確鬧鐘權限。</string>
     <string name="action_go_to_settings">前往設定</string>
-    <string name="dialog_title_clear_confirmation">確認清空</string>
-    <string name="dialog_text_clear_confirmation">這會永久清除所有跳過的日期，無法復原。確定要繼續嗎？</string>
     <string name="dialog_title_dnd_permission">需要勿擾模式權限</string>
     <string name="dialog_text_dnd_permission">為了啟用上課自動模式，請授予應用程式存取勿擾模式設定的權限。</string>
     <string name="auto_mode_off">關閉</string>
     <string name="auto_mode_dnd">勿擾模式 (DND)</string>
     <string name="auto_mode_silent">靜音模式 (SILENT)</string>
-    <string name="dialog_title_view_skipped_dates">跳過的提醒日期</string>
-    <string name="text_no_skipped_dates">沒有設定跳過的日期。</string>
-    <string name="action_close">關閉</string>
-    <string name="toast_notification_permission_denied">通知權限被拒絕，無法接收課程提醒。</string>
     <string name="item_compat_wearable_sync">兼容穿戴設備同步通知</string>
     <string name="desc_compat_wearable_sync">因 Android 16 實時通知特性與部分穿戴設備通知同步軟件存在兼容性衝突，開啟此項將優化同步兼容性，但會停用實時更新效果。</string>
     
@@ -516,8 +508,8 @@
     <string name="theme_dark">深色模式</string>
     <string name="theme_settings_title">主題設置</string>
     <string name="theme_mode_label">主題模式切換</string>
-    <string name="dynamic_color_title">動態取色 (Material You)</string>
-    <string name="dynamic_color_desc">基於系統桌布自動生成配色方案（僅支持 Android 12+）</string>
+    <string name="dynamic_color_title">系統動態取色</string>
+    <string name="dynamic_color_desc">根據當前系統主題自動產生配色方案</string>
     <string name="custom_color_title">自定義主色調</string>
     <string name="light_primary_color">淺色模式主色</string>
     <string name="dark_primary_color">深色模式主色</string>
@@ -630,4 +622,89 @@
     <string name="dialog_ssl_warning_title">安全警告</string>
     <string name="dialog_ssl_warning_message">您正在訪問的網站證書不安全或已過期（%1$s），繼續訪問可能存在資料洩漏風險。是否繼續訪問？</string>
     <string name="action_continue_visit">繼續訪問</string>
+    <string name="tray_open_main_window">開啟主頁面</string>
+    <string name="tray_close_app">關閉應用程式</string>
+    <string name="tray_auto_launch">開機自啟動</string>
+    <string name="tray_auto_launch_disabled">自啟動已停用，點擊設定</string>
+    <string name="section_title_permission">權限</string>
+    <string name="item_promoted_notifications">即時動態通知</string>
+    <string name="dialog_title_notification_permission_denied">需要通知權限</string>
+    <string name="dialog_text_notification_permission_denied">為了接收課程提醒，請允許應用程式傳送通知。</string>
+    <string name="item_browser_extension_bridge">瀏覽器插件橋接</string>
+    <string name="desc_browser_extension_bridge">配置本地橋接端口與插件握手密鑰</string>
+    <string name="section_bridge_service">橋接服務</string>
+    <string name="label_listen_port">監聽端口</string>
+    <string name="label_handshake_key">握手密鑰</string>
+    <string name="a11y_copy_key">複製密鑰</string>
+    <string name="toast_key_copied">密鑰已複製到剪貼板</string>
+    <string name="title_set_port">設置監聽端口</string>
+    <string name="label_port">端口</string>
+    <string name="error_input_port">請輸入端口號</string>
+    <string name="desc_port_range">端口範圍</string>
+    <string name="desc_bridge_restart_on_change">修改後橋接服務會立即重啟</string>
+    <string name="action_reset_default_port">重置為默認端口</string>
+    <string name="title_set_api_key">設置握手密鑰</string>
+    <string name="label_key">密鑰</string>
+    <string name="error_key_empty">密鑰不能為空</string>
+    <string name="desc_key_requirement">瀏覽器插件需要使用相同密鑰才能連接</string>
+    <string name="action_generate_random_key">隨機生成密鑰</string>
+    <string name="action_push_to_extension">推送到瀏覽器插件</string>
+    <string name="toast_adapter_not_found">未找到對應的適配器</string>
+    <string name="toast_server_not_running">橋接服務未運行，請檢查端口配置</string>
+    <string name="toast_no_plugin_connected">未檢測到已連接的瀏覽器插件，請先安裝並連接插件</string>
+    <string name="toast_code_not_found">適配代碼不存在，請先更新學校倉庫</string>
+    <string name="toast_push_success_format">已推送給 %1$d 個瀏覽器插件</string>
+    <string name="toast_push_failed_format">推送失敗：%1$s</string>
+    <string name="a11y_expand">展開</string>
+    <string name="a11y_collapse">收合</string>
+    <string name="a11y_decrease">減少</string>
+    <string name="a11y_increase">增加</string>
+    <string name="item_auto_mode_time_offset">自動模式時間偏移</string>
+    <string name="item_auto_mode_start_advance">提前進入模式</string>
+    <string name="desc_auto_mode_start_advance">課程開始前多少分鐘進入</string>
+    <string name="item_auto_mode_end_delay">延後退出模式</string>
+    <string name="desc_auto_mode_end_delay">課程結束後多少分鐘退出</string>
+    <string name="title_calendar_service">行事曆服務</string>
+    <string name="section_calendar_tools">工具</string>
+    <string name="item_export_ics">匯出 ICS 檔案</string>
+    <string name="desc_export_ics">匯出ics檔案,點擊產生指定提醒時間參數的檔案</string>
+    <string name="item_write_local_calendar">寫入本機行事曆帳號</string>
+    <string name="desc_write_local_calendar">將目前課表寫入系統行事曆帳號</string>
+    <string name="item_caldav_sync">CalDAV 同步</string>
+    <string name="desc_caldav_sync">將目前課表上傳到 CalDAV 伺服器</string>
+    <string name="item_caldav_config">CalDAV 設定</string>
+    <string name="desc_caldav_unconfigured">未設定 CalDAV 伺服器</string>
+    <string name="label_caldav_password">密碼</string>
+    <string name="action_test_connection">測試連線</string>
+    <string name="action_testing">測試中...</string>
+    <string name="toast_caldav_sync_success">CalDAV 同步成功</string>
+    <string name="toast_caldav_sync_failed">CalDAV 同步失敗：%1$s</string>
+    <string name="toast_caldav_test_success">CalDAV 連線測試成功</string>
+    <string name="toast_caldav_test_failed">CalDAV 連線測試失敗：%1$s</string>
+    <string name="toast_caldav_config_saved">CalDAV 設定已儲存</string>
+    <string name="toast_save_failed">儲存失敗：%1$s</string>
+    <string name="toast_unknown_error">未知錯誤</string>
+    <string name="error_caldav_url_empty">CalDAV 伺服器位址為空</string>
+    <string name="error_caldav_url_empty_config">CalDAV 伺服器位址為空，請填寫並儲存設定</string>
+    <string name="error_caldav_upload_failed">行事曆「%1$s」上傳失敗：%2$s</string>
+    <string name="desc_calendar_service_entry">行事曆相關工具與服務</string>
+    <string name="label_calendar_sync_target_local">本機行事曆帳號</string>
+    <string name="label_calendar_sync_target_caldav">CalDAV 帳號</string>
+    <string name="title_sync_service_settings">同步服務設定</string>
+    <string name="desc_sync_service_settings">選擇自動同步的目標服務</string>
+    <string name="a11y_browser_extension">擴充功能</string>
+    <string name="a11y_close">關閉</string>
+    <string name="title_shiguang_extension">拾光擴充功能</string>
+    <string name="desc_browser_extension_intro">拾光專案的瀏覽器擴充功能，基於 WXT 開發。</string>
+    <string name="desc_browser_extension_feature_export">在瀏覽器中執行教務適配指令碼、解析課表資料，可將結果匯出為本機 JSON 檔，或推送至拾光桌面應用程式。</string>
+    <string name="desc_browser_extension_feature_dev">無需搭建桌面應用程式環境，即可編寫與偵錯適配指令碼，快速預覽適配效果。</string>
+    <string name="title_install_to_chrome">安裝到 Chrome</string>
+    <string name="desc_install_chrome">適用於 Google Chrome 瀏覽器</string>
+    <string name="title_install_to_edge">安裝到 Edge</string>
+    <string name="desc_install_edge">適用於 Microsoft Edge 瀏覽器</string>
+    <string name="title_install_to_firefox">安裝到 Firefox</string>
+    <string name="desc_install_firefox">適用於 Mozilla Firefox 瀏覽器</string>
+    <string name="title_download_package">下載安裝包</string>
+    <string name="desc_download_package">從 GitHub Releases 取得擴充功能安裝包</string>
+
 </resources>

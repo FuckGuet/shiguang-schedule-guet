@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.guet.*
+import com.xingheyuzhuan.shiguangschedule.ui.components.LocalScaffoldPadding
 import com.xingheyuzhuan.shiguangschedule.ui.schoolselection.web.PlatformBackHandler
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,11 +28,16 @@ fun GuetBuildingsScreen(onBack: () -> Unit) {
         GuetCampusMapScreen(onBack = { selected = null }, building = building)
         return
     }
+    val bottomClearance = maxOf(LocalScaffoldPadding.current.calculateBottomPadding(), 88.dp) + 24.dp
     PlatformBackHandler(true, onBack)
     Scaffold(topBar = { TopAppBar(title = { Text("楼栋查找与地图导航") }, navigationIcon = {
         TextButton(onClick = onBack) { Text("返回") }
     }) }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomClearance),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             item { Text("花江校区 · 示意图资料截至 ${GuetBuildings.SOURCE_DATE}。图面位置为人工核对的大致位置，不是经纬度；楼栋列表不含 GPS 坐标。地图搜索须自行核对校区与目的地。", style = MaterialTheme.typography.bodySmall) }
             item { OutlinedButton(onClick = { coordinates = true }, enabled = GuetCampusPlatformRegistry.service != null) { Text("已有坐标？跳转高德 / 百度标注") } }
             item { OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("楼栋名称 / 教学楼编号") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }

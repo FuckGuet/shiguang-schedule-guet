@@ -8,7 +8,7 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
 }
 
 android {
@@ -19,17 +19,18 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.43: 1:1 TronClass mobile UI replica (dark/light adaptive, recent courses, todos, dynamics, radar dialog).
-        versionCode = 78
-        versionName = "2.1.0-guet.43"
+        // guet.44: sync upstream ShiGuangSchedule v2.2.0 (JDK 25, AGP 9.5.3, Kotlin 2.4.21, Nav3, M3 Expressive, CalDAV).
+        versionCode = 79
+        versionName = "2.2.0-guet.44"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            optimization {
+                enable = true
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -39,8 +40,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     splits {
@@ -57,6 +58,10 @@ android {
     androidResources {
         generateLocaleConfig = true
         localeFilters += listOf("zh", "zh-rCN", "zh-rTW", "en")
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -102,7 +107,7 @@ androidComponents {
             }?.identifier ?: "universal"
 
             // 动态设置输出的 APK 文件名
-            output.outputFileName.set("shiguangschedule-v${versionName}-${abiFilter}-${buildType}.apk")
+            output.outputFileName.set("shiguangschedule-v${versionName}-android-${abiFilter}-${buildType}.apk")
         }
     }
 }

@@ -1,39 +1,39 @@
 package com.xingheyuzhuan.shiguangschedule.data.di
 
 import android.content.Context
-import android.os.Build
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.cacheDir
+import io.github.vinceglb.filekit.databasesDir
+import io.github.vinceglb.filekit.filesDir
+import io.github.vinceglb.filekit.manualFileKitCoreInitialization
+import io.github.vinceglb.filekit.path
 import okio.Path
-import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 import org.koin.core.annotation.Named
 import org.koin.core.annotation.Single
 
+actual object PlatformEnvironment {
+    actual val currentPlatform: TargetPlatform = TargetPlatform.ANDROID
+}
+
 @Single
 class AndroidAppStorage(private val context: Context) : AppStorage {
+    // 需要手动初始化 FileKit
+    init {
+        FileKit.manualFileKitCoreInitialization(context)
+    }
+
     override val filesDir: Path
-        get() = context.filesDir.toOkioPath()
+        get() = FileKit.filesDir.path.toPath()
 
     override val cacheDir: Path
-        get() = context.cacheDir.toOkioPath()
+        get() = FileKit.cacheDir.path.toPath()
 
-    override fun getDatabasePath(dbName: String): String {
-        return context.getDatabasePath(dbName).absolutePath
-    }
+    override val databasesDir: Path
+        get() = FileKit.databasesDir.path.toPath()
 }
 
-// --- 通过 Android 原生 Context 获取版本信息 ---
-
-@Single
-@Named("AppVersionCode")
-fun provideAppVersionCode(context: Context): Int {
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        packageInfo.longVersionCode.toInt()
-    } else {
-        @Suppress("DEPRECATION")
-        packageInfo.versionCode
-    }
-}
-
+/** 安卓端应用版本名称提供 */
 @Single
 @Named("AppVersionName")
 fun provideAppVersionName(context: Context): String {

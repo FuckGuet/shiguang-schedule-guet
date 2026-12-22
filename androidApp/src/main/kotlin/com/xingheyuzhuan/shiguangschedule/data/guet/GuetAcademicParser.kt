@@ -3,12 +3,19 @@ package com.xingheyuzhuan.shiguangschedule.data.guet
 import kotlinx.serialization.json.*
 import org.jsoup.Jsoup
 
-/** 按 APK 中本科新版 DTO 的字段重新实现，不沿用旧教务 JSON 结构。 */
+/** 桂电本科新一代教务系统只读响应解析器。 */
 internal object GuetAcademicParser {
     private val json = Json { ignoreUnknownKeys = true }
     private fun obj(raw: String) = json.parseToJsonElement(raw) as? JsonObject
         ?: error("响应不是 JSON 对象")
-    private fun JsonObject.text(key: String): String = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+    private fun JsonObject.text(key: String): String {
+        val el = get(key) ?: return ""
+        return when (el) {
+            is JsonPrimitive -> el.contentOrNull.orEmpty()
+            is JsonObject -> el.text("nameZh").ifBlank { el.text("name") }.ifBlank { el.text("textZh") }
+            else -> ""
+        }
+    }
     private fun JsonObject.child(key: String) = get(key) as? JsonObject ?: JsonObject(emptyMap())
     private fun fields(vararg pairs: Pair<String, String>) = pairs.filter { it.second.isNotBlank() }
     private fun plain(value: String) = Jsoup.parseBodyFragment(value).text()
@@ -25,6 +32,94 @@ internal object GuetAcademicParser {
         require(matches.size == 1) { "学生信息页中没有匹配当前学号的 studentId" }
         return matches.single().text("id").takeIf { it.matches(Regex("[0-9]+")) }
             ?: error("学生信息页中没有匹配当前学号的 studentId")
+    }
+
+    /** 二级回退：从 /student/for-std/student-info 重定向后的 /info/{id} 提取，同时校验页面包含当前学号。 */
+    fun studentIdFromRedirect(path: String, html: String, username: String): String? {
+        if (username.isBlank()) return null
+        val id = Regex("/info/([0-9]+)(?:/|$)").find(path)?.groupValues?.getOrNull(1) ?: return null
+        return if (html.contains(username, ignoreCase = true)) id else null
+    }
+
+    /** 从 /student/for-std/course-select HTML 提取选课微服务 SSO JWT。 */
+    fun ssoToken(html: String): String? =
+        Regex("course-selection/\\?token=([A-Za-z0-9_\\-.]+)").find(html)?.groupValues?.getOrNull(1)
+
+    /** 从选课微服务 /multiple-students 响应中解析与当前学号一致的 studentId。 */
+    fun studentIdFromMultipleStudents(raw: String, username: String): String? {
+        val list = extractStudentObjects(raw) ?: return null
+        val matches = list.filter { it.text("code").equals(username, ignoreCase = true) }
+        if (matches.size == 1) {
+            return matches.single().text("id").takeIf { it.matches(Regex("[0-9]+")) }
+        }
+        return null
+    }
+
+    /** 解析学籍档案（兼容 /multiple-students JSON 与 student-info 的 studentsList HTML）。 */
+    fun studentProfileFromApi(raw: String, username: String): List<GuetAcademicEntry> {
+        val list = extractStudentObjects(raw) ?: return emptyList()
+        val matches = list.filter { it.text("code").equals(username, ignoreCase = true) }
+        val target = when {
+            matches.size == 1 -> matches.single()
+            matches.isEmpty() -> error("学籍接口未匹配到当前学号")
+            else -> error("学籍接口返回多条匹配记录")
+        }
+        return listOf(formatStudentProfile(target, username))
+    }
+
+    fun studentProfileFromHtml(html: String, username: String): List<GuetAcademicEntry> {
+        val scripts = Jsoup.parse(html).select("script").joinToString("\n") { it.data() }
+        val assignment = Regex("\\bstudentsList\\s*=\\s*").find(scripts)
+            ?: error("学生信息页缺少 studentsList")
+        val parser = GuetPageLiteral(scripts, assignment.range.last + 1)
+        val students = parser.parse() as? JsonArray ?: error("studentsList 格式异常")
+        parser.assignmentEnd()
+        val matches = students.mapNotNull { it as? JsonObject }
+            .filter { it.text("code").equals(username, ignoreCase = true) }
+        require(matches.size == 1) { "学生信息页中没有匹配当前学号的记录" }
+        return listOf(formatStudentProfile(matches.single(), username))
+    }
+
+    private fun extractStudentObjects(raw: String): List<JsonObject>? {
+        val root = json.parseToJsonElement(raw) as? JsonObject ?: return null
+        val data = root["data"] ?: return null
+        return when (data) {
+            is JsonArray -> data.mapNotNull { it as? JsonObject }
+            is JsonObject -> listOf(data)
+            else -> null
+        }
+    }
+
+    private fun formatStudentProfile(student: JsonObject, fallbackUsername: String): GuetAcademicEntry {
+        val name = student.text("nameZh").ifBlank { student.text("name") }.ifBlank { "未公布" }
+        val code = student.text("code").ifBlank { fallbackUsername }
+        val education = student.child("education")
+        val department = student.text("department").ifBlank { student.child("department").text("nameZh") }
+            .ifBlank { education.text("department") }
+        val major = student.text("major").ifBlank { student.child("major").text("nameZh") }
+            .ifBlank { education.text("major") }
+        val adminclass = student.text("adminclass").ifBlank { student.text("adminClass") }
+            .ifBlank { student.text("className") }
+        val grade = student.text("grade").ifBlank { education.text("grade") }
+        val eduType = student.text("bizType").ifBlank { student.text("educationName") }
+            .ifBlank { education.text("nameZh") }.ifBlank { student.text("studyType") }
+        val status = student.text("status").ifBlank { student.text("studentStatus") }
+            .ifBlank { student.text("inSchool") }
+        val campus = student.text("campus").ifBlank { education.text("campus") }
+        return GuetAcademicEntry(
+            title = name,
+            subtitle = "学号：$code",
+            fields = fields(
+                "年级" to grade,
+                "学院" to department,
+                "专业" to major,
+                "班级" to adminclass,
+                "校区" to campus,
+                "培养层次" to eduType,
+                "学籍状态" to status,
+                "学生编号" to student.text("id")
+            )
+        )
     }
 
     fun grades(raw: String): List<GuetAcademicEntry> {
@@ -51,12 +146,26 @@ internal object GuetAcademicParser {
         }.distinct()
     }
 
-    /** APK Merge.termNameToCode 从 allSemesters 子节点读取编号与学期名称。 */
-    fun semesters(html: String): List<GuetAcademicSemester> = Jsoup.parse(html)
-        .select("#allSemesters > [value]")
-        .map { GuetAcademicSemester(it.attr("value"), it.ownText().trim()) }
-        .filter { it.id.matches(Regex("[0-9]+")) && it.label.isNotBlank() }
-        .distinctBy { it.id }.also { require(it.size <= 100) { "学期列表过长" } }
+    /** 兼容 #allSemesters、select#semester 与其他 semester 下拉框。 */
+    fun semesters(html: String): List<GuetAcademicSemester> {
+        val doc = Jsoup.parse(html)
+        val selectors = listOf(
+            "#allSemesters > [value]",
+            "select#semester option[value]",
+            "select[id*=semester] option[value], select[name*=semester] option[value]"
+        )
+        for (selector in selectors) {
+            val found = doc.select(selector)
+                .map { GuetAcademicSemester(it.attr("value").trim(), it.ownText().trim()) }
+                .filter { it.id.matches(Regex("[0-9]+")) && it.label.isNotBlank() }
+                .distinctBy { it.id }
+            if (found.isNotEmpty()) {
+                require(found.size <= 100) { "学期列表过长" }
+                return found
+            }
+        }
+        return emptyList()
+    }
 
     fun currentSemesterId(html: String): String {
         val doc = Jsoup.parse(html)
@@ -70,8 +179,12 @@ internal object GuetAcademicParser {
         return ids.single()
     }
 
-    /** URLPaths.AASSelectedCourse 的 dataId 必须来自当前页面，而非 APK 中写死的 67651。 */
-    fun selectedCoursePath(html: String, semesterId: String): String {
+    /** 优先使用课表页中的 dataId/bizTypeId；缺失时可安全回退到已验证的当前 studentId 与本科标准 bizTypeId=2。 */
+    fun selectedCoursePath(
+        html: String,
+        semesterId: String,
+        fallbackStudentId: String? = null
+    ): String {
         require(semesterId.matches(Regex("[0-9]+"))) { "学期编号无效" }
         val doc = Jsoup.parse(html)
         val scripts = doc.select("script").joinToString("\n") { it.data() }
@@ -81,8 +194,12 @@ internal object GuetAcademicParser {
             require(values.size <= 1) { "查询参数存在歧义" }
             return values.singleOrNull()
         }
-        val dataId = number("dataId") ?: error("课表页未提供 dataId；不使用闭源 APK 写死的编号")
-        val bizType = number("bizTypeId") ?: error("课表页未提供 bizTypeId，无法确认已选课程查询参数")
+        val validFallbackId = fallbackStudentId?.takeIf { it.matches(Regex("[0-9]+")) }
+        val dataId = number("dataId")
+            ?: validFallbackId
+            ?: error("课表页未提供 dataId；不使用硬编码编号")
+        val bizType = number("bizTypeId")
+            ?: if (validFallbackId != null) "2" else error("课表页未提供 bizTypeId，无法确认已选课程查询参数")
         return "student/for-std/course-table/get-data?dataId=$dataId&bizTypeId=$bizType&semesterId=$semesterId"
     }
 
@@ -105,12 +222,74 @@ internal object GuetAcademicParser {
         }.distinct()
     }
 
+    /** 解析全校开课查询 /student/for-std/lesson-search/semester/{sid}/search/{studentId}。 */
+    fun allSchoolCourses(raw: String): Pair<List<GuetAcademicEntry>, Int> {
+        val root = obj(raw)
+        val rows = root["data"] as? JsonArray ?: error("全校开课响应缺少 data 数组")
+        val total = ((root["_page_"] as? JsonObject)?.get("totalRows") as? JsonPrimitive)?.intOrNull ?: rows.size
+        val entries = rows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val course = row.child("course")
+            val title = course.text("nameZh").ifBlank { row.text("courseName") }.ifBlank { row.text("nameZh") }.ifBlank { "未命名课程" }
+            val lessonCode = row.text("code")
+            val teachers = parseTeachers(row)
+            val stdCount = row.text("stdCount")
+            val limitCount = row.text("limitCount")
+            val capacity = when {
+                stdCount.isNotBlank() && limitCount.isNotBlank() -> "$stdCount / $limitCount"
+                limitCount.isNotBlank() -> "上限 $limitCount"
+                else -> ""
+            }
+            val schedule = row.text("dateTimePlacePersonText")
+                .ifBlank { row.text("scheduleText") }
+                .ifBlank { row.text("dateTimePlaceText") }
+                .let { if (it.isNotBlank()) plain(it) else "" }
+            GuetAcademicEntry(
+                title = title,
+                subtitle = listOf(lessonCode, teachers).filter { it.isNotBlank() }.joinToString(" · "),
+                fields = fields(
+                    "课程代码" to course.text("code"),
+                    "学分" to course.text("credits").ifBlank { row.text("credits") },
+                    "人数/上限" to capacity,
+                    "开课院系" to row.text("openDepartment").ifBlank { course.text("department") },
+                    "时间地点" to schedule,
+                    "课程性质" to course.child("courseProperty").text("name").ifBlank { row.text("courseProperty") }
+                )
+            )
+        }
+        return entries to total
+    }
+
+    private fun parseTeachers(row: JsonObject): String {
+        val assignments = row["teacherAssignmentList"] as? JsonArray
+        if (assignments != null && assignments.isNotEmpty()) {
+            val names = assignments.mapNotNull { item ->
+                val obj = item as? JsonObject ?: return@mapNotNull null
+                obj.text("name").ifBlank { obj.child("person").text("nameZh") }.ifBlank { obj.child("teacher").text("nameZh") }
+                    .takeIf { it.isNotBlank() }
+            }.distinct()
+            if (names.isNotEmpty()) return names.joinToString("、")
+        }
+        val teachers = row["teachers"] as? JsonArray
+        if (teachers != null && teachers.isNotEmpty()) {
+            val names = teachers.mapNotNull { item ->
+                when (item) {
+                    is JsonPrimitive -> item.contentOrNull?.takeIf { it.isNotBlank() }
+                    is JsonObject -> item.text("nameZh").ifBlank { item.text("name") }.takeIf { it.isNotBlank() }
+                    else -> null
+                }
+            }.distinct()
+            if (names.isNotEmpty()) return names.joinToString("、")
+        }
+        return row.text("teacherName")
+    }
+
     fun examTypeIds(html: String): List<String> = Jsoup.parse(html).select("button[value]")
         .map { it.attr("value") }.filter { it.matches(Regex("[0-9]+")) }.distinct().also {
             require(it.size <= 20) { "考试类型数量异常，停止继续请求" }
         }
 
-    /** 对应闭源 ExamInfo.fromUndergraduate 的 unfinished 行结构。 */
+    /** 对应本科新版 ExamInfo 的 unfinished 行结构。 */
     fun exams(html: String): List<GuetAcademicEntry> {
         val doc = Jsoup.parse(html)
         val rows = doc.select(".unfinished")
@@ -132,7 +311,7 @@ internal object GuetAcademicParser {
             val children = first.children()
             require(children.size >= 2) { "考试时间地点结构变化" }
             val datetime = children[children.size - 2].text()
-            val location = children.last()!!.text()
+            val location = children.last()?.text().orEmpty()
             val extra = if (children.size > 2) children[children.size - 3].text() else ""
             GuetAcademicEntry(
                 title = cells[1].text().ifBlank { "未命名考试" },
@@ -140,30 +319,6 @@ internal object GuetAcademicParser {
                 fields = fields("地点" to location, "说明" to extra)
             )
         }.distinct()
-    }
-
-    private fun legacyRows(raw: String): List<JsonObject> {
-        val root = obj(raw)
-        require((root["success"] as? JsonPrimitive)?.booleanOrNull == true) { "旧教务接口未返回成功状态" }
-        val data = root["data"] as? JsonArray ?: error("旧教务响应缺少 data 数组")
-        require(data.size <= 5000) { "教务记录数量异常" }
-        return data.map { it as? JsonObject ?: error("教务记录不是对象") }
-    }
-
-    /** Fetch.CET 与 FunctionMenu：stage 为考试成绩，score 为折算成绩。 */
-    fun levelScores(raw: String): List<GuetAcademicEntry> = legacyRows(raw).map { row ->
-        require(row.text("code").isNotBlank() && row.text("term").isNotBlank()) { "等级考试记录缺少考试代码或学期" }
-        require(listOf("stage", "score").any { row[it] is JsonPrimitive && row[it] != JsonNull }) { "等级考试记录缺少成绩字段" }
-        GuetAcademicEntry(row.text("code"), row.text("term"), fields(
-            "考试成绩" to row.text("stage"), "折算成绩" to row.text("score"), "证书编号" to row.text("card")))
-    }
-
-    fun makeupExams(raw: String): List<GuetAcademicEntry> = legacyRows(raw).map { row ->
-        require(row.text("cname").isNotBlank() && row.text("term").isNotBlank()) { "补缓考记录缺少课程名称或学期" }
-        GuetAcademicEntry(row.text("cname"), row.text("term"), fields(
-            "课号" to row.text("courseno"), "日期" to row.text("examdate"),
-            "时间" to row.text("kssj"), "教室" to row.text("croomno"),
-            "教室名称" to row.text("croomname"), "类别" to row.text("lb")))
     }
 
     fun trainingPlan(raw: String): List<GuetAcademicEntry> {

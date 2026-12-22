@@ -29,14 +29,9 @@
         tools:targetApi="33"
         android:enableOnBackInvokedCallback="true">
 
-        <!-- Auth families and courses use isolated profiles; classroom shares the main profile seeded by native undergraduate login. -->
+        <!-- Undergraduate auth families and electricity verifier use isolated browser profiles. -->
         <activity android:name=".GuetUndergraduateCasActivity" android:exported="false" android:process=":guet_portal_ugcas" />
         <activity android:name=".GuetUndergraduateLdapActivity" android:exported="false" android:process=":guet_portal_ugldap" />
-        <activity android:name=".GuetLegacyAcademicActivity" android:exported="false" android:process=":guet_portal_legacy" />
-        <activity android:name=".GuetPostgraduateCasActivity" android:exported="false" android:process=":guet_portal_pgcas" />
-        <activity android:name=".GuetPostgraduateDirectActivity" android:exported="false" android:process=":guet_portal_pgdirect" />
-        <activity android:name=".GuetCoursesActivity" android:exported="false" android:process=":guet_courses" />
-        <activity android:name=".GuetClassroomPortalActivity" android:exported="false" />
         <activity android:name=".GuetElectricityActivity" android:exported="false" android:process=":guet_electricity" />
 
         <service
@@ -52,6 +47,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.shiguangschedule">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -98,6 +94,15 @@
             android:name=".service.CourseAlarmReceiver"
             android:enabled="true"
             android:exported="false" />
+
+        <receiver
+            android:name=".data.sync.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".widget.tiny.TinyNativeProvider"

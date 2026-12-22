@@ -1,21 +1,29 @@
 package com.xingheyuzhuan.shiguangschedule.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.material3.rememberDynamicColorScheme
 import com.xingheyuzhuan.shiguangschedule.data.model.AppSettingsModel
 import com.xingheyuzhuan.shiguangschedule.data.model.AppThemeMode
+import com.xingheyuzhuan.shiguangschedule.di.platform.DynamicColorSupport
+import org.koin.mp.KoinPlatform
 
 /**
- * 定义一个用于全局同步深色模式状态的 Local 变量
+ * 定义一个用于全局同步深色模式状态的 Local 变量。
+ * 供 UI 层判断"当前整体是不是深色"，用于换图、Canvas 绘制等场景。
  */
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
+
+/**
+ * 平台能力：获取当前系统深色状态（响应式）。
+ */
+@Composable
+expect fun rememberSystemDark(): Boolean
 
 /**
  * 外部调用的快捷主题函数
@@ -26,8 +34,10 @@ fun ShiguangScheduleTheme(
     settings: AppSettingsModel,
     content: @Composable () -> Unit
 ) {
+    val systemDark = rememberSystemDark()
+
     val darkTheme = when (settings.themeMode) {
-        AppThemeMode.FOLLOW_SYSTEM -> isSystemInDarkTheme()
+        AppThemeMode.FOLLOW_SYSTEM -> systemDark
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true
     }
@@ -49,7 +59,7 @@ fun ShiguangScheduleTheme(
  */
 @Composable
 fun ShiguangScheduleTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = rememberSystemDark(),
     dynamicColor: Boolean = true,
     customLightPrimary: Color = DefaultThemeColor,
     customDarkPrimary: Color = DefaultThemeColor,
@@ -70,7 +80,7 @@ fun ShiguangScheduleTheme(
         themeMode = themeMode
     )
 
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = Typography,
         content = content
@@ -114,7 +124,6 @@ expect fun SetupPlatformThemeEffects(
     themeMode: AppThemeMode
 )
 
-/**
- * 平台特定的能力：当前系统/平台是否支持 Dynamic Color (动态取色)
- */
-expect val supportsDynamicColor: Boolean
+/** 当前系统/平台是否支持 Dynamic Color (动态取色)，来自平台能力桥接。 */
+val supportsDynamicColor: Boolean
+    get() = KoinPlatform.getKoin().getOrNull<DynamicColorSupport>()?.supported ?: false
