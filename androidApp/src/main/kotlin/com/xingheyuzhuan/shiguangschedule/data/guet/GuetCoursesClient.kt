@@ -104,6 +104,39 @@ internal object GuetCoursesClient {
             is GuetCoursesResponse.Error -> res
         }
 
+    fun fetchRecentCourses(cookie: String): GuetCoursesResponse<List<GuetRecentCourse>> =
+        when (val res = request("GET", "/api/user/recently-visited-courses", cookie)) {
+            is GuetCoursesResponse.Success -> runCatching {
+                GuetCoursesResponse.Success(GuetCoursesParser.parseRecentCourses(res.data))
+            }.getOrElse { GuetCoursesResponse.Error("最近访问课程解析失败") }
+            is GuetCoursesResponse.Unauthorized -> GuetCoursesResponse.Unauthorized
+            is GuetCoursesResponse.Error -> res
+        }
+
+    fun fetchLatestBulletins(cookie: String): GuetCoursesResponse<List<GuetCourseDynamicItem>> {
+        val courseBulletins = request("GET", "/api/bulletins/latest", cookie)
+        if (courseBulletins is GuetCoursesResponse.Unauthorized) return GuetCoursesResponse.Unauthorized
+
+        val orgBulletins = request("GET", "/api/org-bulletin/bulletins/latest", cookie)
+        if (orgBulletins is GuetCoursesResponse.Unauthorized) return GuetCoursesResponse.Unauthorized
+
+        val alerts = request("GET", "/api/alert/messages", cookie)
+        if (alerts is GuetCoursesResponse.Unauthorized) return GuetCoursesResponse.Unauthorized
+
+        val items = buildList {
+            (courseBulletins as? GuetCoursesResponse.Success)?.data?.let { raw ->
+                runCatching { addAll(GuetCoursesParser.parseLatestBulletins(raw, "课程公告")) }
+            }
+            (orgBulletins as? GuetCoursesResponse.Success)?.data?.let { raw ->
+                runCatching { addAll(GuetCoursesParser.parseLatestBulletins(raw, "学校公告")) }
+            }
+            (alerts as? GuetCoursesResponse.Success)?.data?.let { raw ->
+                runCatching { addAll(GuetCoursesParser.parseAlertMessages(raw)) }
+            }
+        }
+        return GuetCoursesResponse.Success(items)
+    }
+
     fun fetchCourseDetail(cookie: String, courseId: Long): GuetCoursesResponse<GuetCourseDetail> {
         val hwRes = request("GET", "/api/courses/$courseId/homework-activities?page=1&page_size=20", cookie)
         if (hwRes is GuetCoursesResponse.Unauthorized) return GuetCoursesResponse.Unauthorized

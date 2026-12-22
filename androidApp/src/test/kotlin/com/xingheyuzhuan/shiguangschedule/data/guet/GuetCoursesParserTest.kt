@@ -163,6 +163,81 @@ class GuetCoursesParserTest {
     }
 
     @Test
+    fun parseRecentCoursesExtractsDepartmentAndCode() {
+        val raw = """
+            {
+              "visited_courses": [
+                {
+                  "id": 29600,
+                  "name": "工程制图C-2614225",
+                  "course_code": "2614225",
+                  "department": { "name": "机电工程学院" }
+                },
+                {
+                  "id": 29097,
+                  "name": "机械CAD及应用-2613251",
+                  "course_code": "2613251",
+                  "department": { "name": "电子工程与自动化学院" }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val recent = GuetCoursesParser.parseRecentCourses(raw)
+        assertEquals(2, recent.size)
+        assertEquals("机电工程学院", recent[0].departmentName)
+        assertEquals("2613251", recent[1].courseCode)
+    }
+
+    @Test
+    fun parseLatestBulletinsAndAlertMessages() {
+        val bulletinRaw = """
+            {
+              "bulletins": [
+                {
+                  "id": 12,
+                  "title": "期末答疑通知",
+                  "content": "<p>周四下午 3 点在线答疑</p>",
+                  "created_at": "2026-12-21T07:00:00Z"
+                }
+              ]
+            }
+        """.trimIndent()
+        val bulletins = GuetCoursesParser.parseLatestBulletins(bulletinRaw, "课程公告")
+        assertEquals(1, bulletins.size)
+        assertEquals("课程公告", bulletins[0].sourceLabel)
+        assertEquals("周四下午 3 点在线答疑", bulletins[0].summary)
+
+        val alertRaw = """
+            {
+              "data": [
+                {
+                  "id": 88,
+                  "title": "作业即将截止",
+                  "message": "工程制图作业5 将于明天截止",
+                  "created_at": "2026-12-21T10:00:00Z"
+                }
+              ]
+            }
+        """.trimIndent()
+        val alerts = GuetCoursesParser.parseAlertMessages(alertRaw)
+        assertEquals(1, alerts.size)
+        assertEquals("系统提醒", alerts[0].sourceLabel)
+        assertEquals("工程制图作业5 将于明天截止", alerts[0].summary)
+    }
+
+    @Test
+    fun formatUtcToFullBeijingAndGreetingForHour() {
+        assertEquals("2026.12.23 23:59", GuetCoursesParser.formatUtcToFullBeijing("2026-12-23T15:59:00Z"))
+        assertEquals("早上好", GuetCoursesParser.greetingForHour(8))
+        assertEquals("中午好", GuetCoursesParser.greetingForHour(12))
+        assertEquals("下午好", GuetCoursesParser.greetingForHour(15))
+        assertEquals("晚上好", GuetCoursesParser.greetingForHour(20))
+        assertEquals("夜深了，请注意休息", GuetCoursesParser.greetingForHour(23))
+        assertEquals("夜深了，请注意休息", GuetCoursesParser.greetingForHour(2))
+    }
+
+    @Test
     fun handlesMalformedAndEmptyPayloadsGracefully() {
         assertTrue(GuetCoursesParser.parseTodos("not-json").isEmpty())
         assertTrue(GuetCoursesParser.parseCourses("{}").isEmpty())

@@ -61,10 +61,27 @@ data class GuetCourseRollcall(
     val isNumber: Boolean
 )
 
+data class GuetRecentCourse(
+    val id: Long,
+    val name: String,
+    val courseCode: String,
+    val departmentName: String
+)
+
+data class GuetCourseDynamicItem(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val timeIso: String,
+    val sourceLabel: String
+)
+
 data class GuetCoursesDashboard(
     val todos: List<GuetCourseTodo>,
     val courses: List<GuetCourseItem>,
-    val radarRollcalls: List<GuetCourseRollcall>
+    val radarRollcalls: List<GuetCourseRollcall>,
+    val recentCourses: List<GuetRecentCourse> = emptyList(),
+    val dynamics: List<GuetCourseDynamicItem> = emptyList()
 )
 
 data class GuetCourseDetail(

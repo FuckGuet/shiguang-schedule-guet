@@ -20,6 +20,7 @@ internal object GuetCoursesParser {
     private val json = Json { ignoreUnknownKeys = true }
     private val beijingZone = ZoneId.of("Asia/Shanghai")
     private val shortFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(beijingZone)
+    private val fullFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm").withZone(beijingZone)
 
     private fun rootObject(raw: String): JsonObject =
         runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
@@ -142,11 +143,85 @@ internal object GuetCoursesParser {
         }
     }
 
+    fun parseRecentCourses(raw: String): List<GuetRecentCourse> {
+        val list = rootObject(raw).arr("visited_courses")
+        return list.mapNotNull { elem ->
+            val obj = elem as? JsonObject ?: return@mapNotNull null
+            GuetRecentCourse(
+                id = obj.longVal("id"),
+                name = obj.str("name").ifBlank { "未命名课程" },
+                courseCode = obj.str("course_code"),
+                departmentName = obj.obj("department").str("name")
+            )
+        }
+    }
+
+    fun parseLatestBulletins(raw: String, sourceLabel: String): List<GuetCourseDynamicItem> {
+        val list = rootObject(raw).arr("bulletins")
+        return list.mapNotNull { elem ->
+            val obj = elem as? JsonObject ?: return@mapNotNull null
+            val id = obj.longVal("id").let { if (it != 0L) "${sourceLabel}_$it" else "${sourceLabel}_${obj.str("title").hashCode()}" }
+            GuetCourseDynamicItem(
+                id = id,
+                title = obj.str("title").ifBlank { sourceLabel },
+                summary = cleanHtml(obj.str("content")),
+                timeIso = obj.str("created_at").ifBlank { obj.str("updated_at") },
+                sourceLabel = sourceLabel
+            )
+        }
+    }
+
+    fun parseAlertMessages(raw: String): List<GuetCourseDynamicItem> {
+        val root = rootObject(raw)
+        val list = when {
+            root.get("data") is JsonArray -> root.arr("data")
+            root.get("messages") is JsonArray -> root.arr("messages")
+            else -> JsonArray(emptyList())
+        }
+        return list.mapIndexedNotNull { idx, elem ->
+            when (elem) {
+                is JsonPrimitive -> {
+                    val text = elem.contentOrNull?.trim().orEmpty()
+                    if (text.isBlank()) null
+                    else GuetCourseDynamicItem("alert_$idx", "系统提醒", text, "", "系统提醒")
+                }
+                is JsonObject -> {
+                    val id = elem.longVal("id").let { if (it != 0L) "alert_$it" else "alert_$idx" }
+                    val title = elem.str("title").ifBlank { elem.str("subject") }.ifBlank { "系统提醒" }
+                    val summary = cleanHtml(elem.str("content").ifBlank { elem.str("message") })
+                    GuetCourseDynamicItem(
+                        id = id,
+                        title = title,
+                        summary = summary,
+                        timeIso = elem.str("created_at").ifBlank { elem.str("updated_at") },
+                        sourceLabel = "系统提醒"
+                    )
+                }
+                else -> null
+            }
+        }
+    }
+
     fun formatUtcToBeijing(iso: String): String {
         if (iso.isBlank()) return ""
         return runCatching {
             shortFormatter.format(Instant.parse(iso))
         }.getOrDefault(iso)
+    }
+
+    fun formatUtcToFullBeijing(iso: String): String {
+        if (iso.isBlank()) return ""
+        return runCatching {
+            fullFormatter.format(Instant.parse(iso))
+        }.getOrDefault(iso)
+    }
+
+    fun greetingForHour(hourOfDay: Int): String = when (hourOfDay) {
+        in 5..10 -> "早上好"
+        in 11..13 -> "中午好"
+        in 14..17 -> "下午好"
+        in 18..21 -> "晚上好"
+        else -> "夜深了，请注意休息"
     }
 
     fun deadlineSummary(
