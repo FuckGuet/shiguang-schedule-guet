@@ -85,7 +85,7 @@ internal object GuetCoursesParser {
                 name = obj.str("display_name").ifBlank { obj.str("name") }.ifBlank { "未命名课程" },
                 courseCode = obj.str("course_code"),
                 instructors = instructors,
-                studyCompleteness = obj.doubleVal("study_completeness"),
+                studyCompleteness = obj.number("study_completeness"),
                 isStarted = obj.boolVal("is_started", true),
                 isClosed = obj.boolVal("is_closed", false)
             )
@@ -262,4 +262,55 @@ internal object GuetCoursesParser {
 
     fun courseUrl(courseId: Long): String =
         "https://courses.guet.edu.cn/course/$courseId/content#/"
+
+    // 来源: apk-c/06-network-api.md & endpoints.json (inferred)。仅路径有静态证据，字段待校方样本确认。
+    private fun payload(raw: String): JsonObject {
+        val root = rootObject(raw)
+        return root["data"] as? JsonObject ?: root
+    }
+
+    private fun rows(raw: String, key: String): List<JsonObject> {
+        val root = runCatching { json.parseToJsonElement(raw) }.getOrNull()
+        val body = (root as? JsonObject)?.get("data") ?: root
+        return ((body as? JsonArray) ?: (body as? JsonObject)?.arr(key))
+            ?.filterIsInstance<JsonObject>().orEmpty()
+    }
+
+    fun parseProfile(raw: String): GuetCourseProfile? {
+        val body = payload(raw)
+        val user = body["user"] as? JsonObject ?: body
+        return GuetCourseProfile(user.longVal("id"), user.str("name"), user.str("department_name"))
+            .takeIf { it.name.isNotBlank() }
+    }
+
+    fun parseTimetables(raw: String, courseId: Long = 0): List<GuetTimetableSlot> =
+        rows(raw, "timetables").mapNotNull { row ->
+            val day = row.intVal("weekday")
+            if (day !in 1..7 || row.str("start_time").isBlank()) return@mapNotNull null
+            GuetTimetableSlot(row.longVal("course_id").takeIf { it > 0 } ?: courseId,
+                row.str("course_name"), GuetTeachingWeek(row.intVal("week"), row.str("week_start")),
+                day, row.str("start_time"), row.str("end_time"), row.str("room"))
+        }.sortedWith(compareBy({ it.week.number }, { it.weekday }, { it.start }))
+
+    private fun JsonObject.title() = str("title").ifBlank { str("name") }
+
+    fun parseExams(raw: String) = rows(raw, "exams").filter { it.title().isNotBlank() }.map {
+        GuetCourseExam(it.longVal("id"), it.title(), it.str("end_time"))
+    }
+
+    fun parseTopics(raw: String) = rows(raw, "topics").filter { it.title().isNotBlank() }.map {
+        GuetCourseTopic(it.longVal("id"), it.title(), cleanHtml(it.str("content")))
+    }
+
+    private fun JsonObject.number(key: String) = doubleVal(key)?.takeIf { it.isFinite() }
+
+    fun parseScores(raw: String): GuetCourseScoreSummary? {
+        val body = payload(raw)
+        val items = rows(raw, if ("components" in body) "components" else "score_item_groups")
+            .filter { it.title().isNotBlank() }.map {
+                GuetScoreComponent(it.title(), it.number("weight"), it.number("score"))
+            }
+        return GuetCourseScoreSummary(body.number("total_score"), items)
+            .takeIf { it.total != null || items.isNotEmpty() }
+    }
 }

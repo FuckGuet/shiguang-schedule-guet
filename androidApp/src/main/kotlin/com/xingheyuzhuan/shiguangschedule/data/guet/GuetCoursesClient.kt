@@ -123,6 +123,8 @@ internal object GuetCoursesClient {
         val alerts = request("GET", "/api/alert/messages", cookie)
         if (alerts is GuetCoursesResponse.Unauthorized) return GuetCoursesResponse.Unauthorized
 
+        val errors = listOf(courseBulletins, orgBulletins, alerts).filterIsInstance<GuetCoursesResponse.Error>()
+        if (errors.size == 3) return errors.first()
         val items = buildList {
             (courseBulletins as? GuetCoursesResponse.Success)?.data?.let { raw ->
                 runCatching { addAll(GuetCoursesParser.parseLatestBulletins(raw, "课程公告")) }
@@ -161,6 +163,28 @@ internal object GuetCoursesClient {
             ?.let { runCatching { GuetCoursesParser.parseRollcalls(it) }.getOrNull() }
             .orEmpty()
 
-        return GuetCoursesResponse.Success(GuetCourseDetail(homeworks, bulletins, rollcalls))
+        val errors = listOf(hwRes, bulletinRes, rollcallRes).filterIsInstance<GuetCoursesResponse.Error>()
+        if (errors.size == 3) return errors.first()
+        return GuetCoursesResponse.Success(GuetCourseDetail(homeworks, bulletins, rollcalls,
+            warning = if (errors.isEmpty()) null else "部分课程信息加载失败，请重试"))
     }
+
+    // 来源: apk-c/06-network-api.md & endpoints.json (inferred)，未验证前不接入自动刷新。
+    private fun <T> read(cookie: String, path: String, parse: (String) -> T): GuetCoursesResponse<T> =
+        when (val result = request("GET", path, cookie)) {
+            is GuetCoursesResponse.Success -> GuetCoursesResponse.Success(parse(result.data))
+            is GuetCoursesResponse.Error -> result
+            GuetCoursesResponse.Unauthorized -> GuetCoursesResponse.Unauthorized
+        }
+
+    fun fetchProfile(cookie: String) = read(cookie, "/api/profile", GuetCoursesParser::parseProfile)
+
+    fun fetchCourseTimetables(cookie: String, courseId: Long) =
+        read(cookie, "/api/courses/$courseId/timetables") { GuetCoursesParser.parseTimetables(it, courseId) }
+
+    fun fetchCourseExams(cookie: String, courseId: Long) =
+        read(cookie, "/api/courses/$courseId/exams", GuetCoursesParser::parseExams)
+
+    fun fetchCourseScores(cookie: String, courseId: Long) =
+        read(cookie, "/api/courses/$courseId/student/score-item-groups", GuetCoursesParser::parseScores)
 }
