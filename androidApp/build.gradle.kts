@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.42: native TronClass integration in isolated :guet_courses process (todos, courses, rollcall radar + file transfers).
-        versionCode = 77
-        versionName = "2.1.0-guet.42"
+        // guet.43: 1:1 TronClass mobile UI replica (dark/light adaptive, recent courses, todos, dynamics, radar dialog).
+        versionCode = 78
+        versionName = "2.1.0-guet.43"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

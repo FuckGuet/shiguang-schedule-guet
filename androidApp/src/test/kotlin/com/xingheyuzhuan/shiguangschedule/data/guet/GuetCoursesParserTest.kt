@@ -1,5 +1,13 @@
 package com.xingheyuzhuan.shiguangschedule.data.guet
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.xingheyuzhuan.shiguangschedule.BuildConfig
+import com.xingheyuzhuan.shiguangschedule.ui.guet.courses.CoursesState
+import com.xingheyuzhuan.shiguangschedule.ui.guet.courses.Filter
+import com.xingheyuzhuan.shiguangschedule.ui.guet.courses.Phase
+import com.xingheyuzhuan.shiguangschedule.ui.guet.courses.Page
+import com.xingheyuzhuan.shiguangschedule.ui.guet.courses.TronPreviewContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -163,6 +171,81 @@ class GuetCoursesParserTest {
     }
 
     @Test
+    fun parseRecentCoursesExtractsDepartmentAndCode() {
+        val raw = """
+            {
+              "visited_courses": [
+                {
+                  "id": 29600,
+                  "name": "工程制图C-2614225",
+                  "course_code": "2614225",
+                  "department": { "name": "机电工程学院" }
+                },
+                {
+                  "id": 29097,
+                  "name": "机械CAD及应用-2613251",
+                  "course_code": "2613251",
+                  "department": { "name": "电子工程与自动化学院" }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val recent = GuetCoursesParser.parseRecentCourses(raw)
+        assertEquals(2, recent.size)
+        assertEquals("机电工程学院", recent[0].departmentName)
+        assertEquals("2613251", recent[1].courseCode)
+    }
+
+    @Test
+    fun parseLatestBulletinsAndAlertMessages() {
+        val bulletinRaw = """
+            {
+              "bulletins": [
+                {
+                  "id": 12,
+                  "title": "期末答疑通知",
+                  "content": "<p>周四下午 3 点在线答疑</p>",
+                  "created_at": "2026-12-21T07:00:00Z"
+                }
+              ]
+            }
+        """.trimIndent()
+        val bulletins = GuetCoursesParser.parseLatestBulletins(bulletinRaw, "课程公告")
+        assertEquals(1, bulletins.size)
+        assertEquals("课程公告", bulletins[0].sourceLabel)
+        assertEquals("周四下午 3 点在线答疑", bulletins[0].summary)
+
+        val alertRaw = """
+            {
+              "data": [
+                {
+                  "id": 88,
+                  "title": "作业即将截止",
+                  "message": "工程制图作业5 将于明天截止",
+                  "created_at": "2026-12-21T10:00:00Z"
+                }
+              ]
+            }
+        """.trimIndent()
+        val alerts = GuetCoursesParser.parseAlertMessages(alertRaw)
+        assertEquals(1, alerts.size)
+        assertEquals("系统提醒", alerts[0].sourceLabel)
+        assertEquals("工程制图作业5 将于明天截止", alerts[0].summary)
+    }
+
+    @Test
+    fun formatUtcToFullBeijingAndGreetingForHour() {
+        assertEquals("2026.12.23 23:59", GuetCoursesParser.formatUtcToFullBeijing("2026-12-23T15:59:00Z"))
+        assertEquals("早上好", GuetCoursesParser.greetingForHour(8))
+        assertEquals("中午好", GuetCoursesParser.greetingForHour(12))
+        assertEquals("下午好", GuetCoursesParser.greetingForHour(15))
+        assertEquals("晚上好", GuetCoursesParser.greetingForHour(20))
+        assertEquals("夜深了，请注意休息", GuetCoursesParser.greetingForHour(23))
+        assertEquals("夜深了，请注意休息", GuetCoursesParser.greetingForHour(2))
+    }
+
+    @Test
     fun handlesMalformedAndEmptyPayloadsGracefully() {
         assertTrue(GuetCoursesParser.parseTodos("not-json").isEmpty())
         assertTrue(GuetCoursesParser.parseCourses("{}").isEmpty())
@@ -170,4 +253,118 @@ class GuetCoursesParserTest {
         assertTrue(GuetCoursesParser.parseBulletins("{}").isEmpty())
         assertTrue(GuetCoursesParser.parseRollcalls("{}").isEmpty())
     }
+
+    @Test
+    fun inferredProfileAndScheduleIgnoreMalformedRows() {
+        val profile = GuetCoursesParser.parseProfile("""{"data":{"user":{"id":3,"name":"张同学"}}}""")
+        assertEquals("张同学", profile?.name)
+        val slots = GuetCoursesParser.parseTimetables("""{"timetables":[null,{},
+            {"weekday":9,"start_time":"09:00"},
+            {"week":2,"weekday":3,"start_time":"08:00","room":"A101"}]}""", 9)
+        assertEquals(9L, slots.single().courseId)
+        assertEquals(2, slots.single().week.number)
+        assertEquals("A101", slots.single().room)
+    }
+
+    @Test
+    fun inferredExamTopicAndScorePreserveMissingValues() {
+        val exams = GuetCoursesParser.parseExams("""{"data":{"exams":[{"id":4,"name":"测试"}]}}""")
+        assertEquals("测试", exams.single().title)
+        val topics = GuetCoursesParser.parseTopics("""[{"title":"问题","content":"<b>文本</b>"}]""")
+        assertEquals("文本", topics.single().summary)
+        val summary = GuetCoursesParser.parseScores("""{"total_score":"88","components":[
+            {"name":"实验","weight":30,"score":null}]}""")
+        assertEquals(GuetCourseScoreSummary(88.0, listOf(GuetScoreComponent("实验", 30.0, null))), summary)
+    }
+
+    @Test
+    fun inferredParsersRejectInvalidInput() {
+        listOf("", "{", "null", "[]", "{}", "{\"data\":false}").forEach {
+            assertTrue(GuetCoursesParser.parseProfile(it) == null)
+            assertTrue(GuetCoursesParser.parseScores(it) == null)
+            assertTrue(GuetCoursesParser.parseTopics(it).isEmpty())
+            assertTrue(GuetCoursesParser.parseTimetables(it).isEmpty())
+            assertTrue(GuetCoursesParser.parseExams(it).isEmpty())
+        }
+    }
+
+    @Test
+    fun screenStatesSearchAndTodoFiltersAreOffline() {
+        val course = GuetCourseItem(7, "计算机网络", "CS7", emptyList(), null, true, false)
+        val late = GuetCourseTodo(1, 7, course.name, "CS7", "练习", "homework", "2000-01-01T00:00:00Z", false)
+        val open = late.copy(id = 2, endTimeIso = "")
+        val state = CoursesState(board = GuetCoursesDashboard(listOf(late, open, open.copy(isLocked = true)),
+            listOf(course), emptyList()))
+        assertEquals(Phase.Loading, state.copy(loading = true).phase)
+        assertEquals(Phase.Error, state.copy(error = "断网").phase)
+        assertEquals(Phase.Content, state.copy(query = "cs7").phase)
+        assertEquals(Phase.Empty, state.copy(query = "数学").phase)
+        assertTrue(state.copy(page = Page.TABLE).pending)
+        assertEquals(listOf(open), state.copy(filter = Filter.OPEN).todos)
+        assertEquals(listOf(late), state.copy(filter = Filter.LATE).todos)
+    }
+
+    @Test
+    fun mockIsExplicitAndHasLinkedRecords() {
+        val mock = GuetCoursesRepository.Mock
+        if (!BuildConfig.DEBUG) {
+            assertTrue(runCatching { mock.dashboard() }.isFailure)
+            return
+        }
+        val board = (mock.dashboard() as GuetCoursesResponse.Success).data
+        assertTrue(board.isDemoData)
+        val id = board.courses.single().id
+        assertEquals(id, board.slots.single().courseId)
+        val detail = (mock.detail(id) as GuetCoursesResponse.Success).data
+        assertTrue(detail.scores!!.components.isNotEmpty())
+        assertTrue(detail.exams.isNotEmpty() && detail.topics.isNotEmpty())
+    }
 }
+
+@Preview(name = "HOME · 浅色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewHOMELight() = TronPreviewContent(Page.HOME, false)
+
+@Preview(name = "HOME · 深色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewHOMEDark() = TronPreviewContent(Page.HOME, true)
+
+@Preview(name = "TABLE · 浅色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewTABLELight() = TronPreviewContent(Page.TABLE, false)
+
+@Preview(name = "TABLE · 深色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewTABLEDark() = TronPreviewContent(Page.TABLE, true)
+
+@Preview(name = "TODO · 浅色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewTODOLight() = TronPreviewContent(Page.TODO, false)
+
+@Preview(name = "TODO · 深色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewTODODark() = TronPreviewContent(Page.TODO, true)
+
+@Preview(name = "NEWS · 浅色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewNEWSLight() = TronPreviewContent(Page.NEWS, false)
+
+@Preview(name = "NEWS · 深色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewNEWSDark() = TronPreviewContent(Page.NEWS, true)
+
+@Preview(name = "ME · 浅色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewMELight() = TronPreviewContent(Page.ME, false)
+
+@Preview(name = "ME · 深色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewMEDark() = TronPreviewContent(Page.ME, true)
+
+@Preview(name = "DETAIL · 浅色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewDETAILLight() = TronPreviewContent(Page.HOME, false, detail = true)
+
+@Preview(name = "DETAIL · 深色", widthDp = 390, heightDp = 820)
+@Composable
+private fun previewDETAILDark() = TronPreviewContent(Page.HOME, true, detail = true)
