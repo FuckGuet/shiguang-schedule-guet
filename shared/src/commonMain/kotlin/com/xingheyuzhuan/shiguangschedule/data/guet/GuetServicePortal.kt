@@ -21,12 +21,20 @@ enum class GuetServicePortal(val title: String, val url: String, val hosts: Set<
 
 data class GuetElectricityRecord(val date: String, val remaining: String)
 data class GuetElectricityResult(val message: String, val records: List<GuetElectricityRecord> = emptyList())
+data class GuetElectricitySavedRoom(
+    val rawMode: Boolean = false,
+    val building: String = "",
+    val dorm: String = "",
+    val rawRoom: String = ""
+)
 
 interface GuetCampusPlatform {
     /** Platform-owned isolated page. No academic credentials or Cookie export is accepted. */
     fun openPortal(portal: GuetServicePortal): Boolean
     /** Runs the school's own verification and then reads electricity XML with a native GET. */
     fun openElectricityQuery(roomCode: String): Boolean
+    fun loadSavedElectricityRoom(): GuetElectricitySavedRoom = GuetElectricitySavedRoom()
+    fun saveElectricityRoom(room: GuetElectricitySavedRoom) {}
     fun openBuildingSearch(building: GuetBuilding): Boolean
     /** Opens an external map marker; it never starts routing or geocodes a building. */
     fun openCoordinateMarker(provider: GuetMapProvider, coordinate: GuetMapCoordinate, title: String): Boolean

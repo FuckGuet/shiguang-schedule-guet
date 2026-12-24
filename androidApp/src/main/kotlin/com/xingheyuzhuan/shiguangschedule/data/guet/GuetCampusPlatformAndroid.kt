@@ -29,6 +29,26 @@ class GuetCampusPlatformAndroid(private val context: Context) : GuetCampusPlatfo
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
 
+    override fun loadSavedElectricityRoom(): GuetElectricitySavedRoom {
+        val prefs = context.getSharedPreferences(ELECTRICITY_PREFS, Context.MODE_PRIVATE)
+        return GuetElectricitySavedRoom(
+            rawMode = prefs.getBoolean(KEY_RAW_MODE, false),
+            building = prefs.getString(KEY_BUILDING, "").orEmpty(),
+            dorm = prefs.getString(KEY_DORM, "").orEmpty(),
+            rawRoom = prefs.getString(KEY_RAW_ROOM, "").orEmpty()
+        )
+    }
+
+    override fun saveElectricityRoom(room: GuetElectricitySavedRoom) {
+        context.getSharedPreferences(ELECTRICITY_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_RAW_MODE, room.rawMode)
+            .putString(KEY_BUILDING, room.building)
+            .putString(KEY_DORM, room.dorm)
+            .putString(KEY_RAW_ROOM, room.rawRoom)
+            .apply()
+    }
+
     override fun openBuildingSearch(building: GuetBuilding): Boolean = runCatching {
         require(building in GuetBuildings.entries)
         val query = android.net.Uri.encode("桂林电子科技大学 花江校区 ${building.name}")
@@ -57,4 +77,12 @@ class GuetCampusPlatformAndroid(private val context: Context) : GuetCampusPlatfo
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }.isSuccess
+
+    private companion object {
+        const val ELECTRICITY_PREFS = "guet_electricity_prefs"
+        const val KEY_RAW_MODE = "raw_mode"
+        const val KEY_BUILDING = "building"
+        const val KEY_DORM = "dorm"
+        const val KEY_RAW_ROOM = "raw_room"
+    }
 }
