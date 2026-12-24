@@ -14,19 +14,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetCampusPlatformRegistry
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetElectricityRequest
+import com.xingheyuzhuan.shiguangschedule.data.guet.GuetElectricitySavedRoom
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetServicePortal
 import com.xingheyuzhuan.shiguangschedule.ui.schoolselection.web.PlatformBackHandler
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GuetElectricityScreen(onBack: () -> Unit) {
-    var rawMode by rememberSaveable { mutableStateOf(false) }
-    var building by rememberSaveable { mutableStateOf("") }
-    var dorm by rememberSaveable { mutableStateOf("") }
-    var rawRoom by rememberSaveable { mutableStateOf("") }
+    val platform = remember { GuetCampusPlatformRegistry.service }
+    val saved = remember(platform) { platform?.loadSavedElectricityRoom() ?: GuetElectricitySavedRoom() }
+    var rawMode by rememberSaveable { mutableStateOf(saved.rawMode) }
+    var building by rememberSaveable { mutableStateOf(saved.building) }
+    var dorm by rememberSaveable { mutableStateOf(saved.dorm) }
+    var rawRoom by rememberSaveable { mutableStateOf(saved.rawRoom) }
     var paymentConfirmation by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
-    val platform = remember { GuetCampusPlatformRegistry.service }
 
     val cleanBuilding = building.trim()
     val cleanDorm = dorm.trim()
@@ -143,6 +145,14 @@ fun GuetElectricityScreen(onBack: () -> Unit) {
                 Button(
                     onClick = {
                         notice = null
+                        platform?.saveElectricityRoom(
+                            GuetElectricitySavedRoom(
+                                rawMode = rawMode,
+                                building = cleanBuilding,
+                                dorm = cleanDorm,
+                                rawRoom = rawRoom.trim()
+                            )
+                        )
                         val opened = platform?.openElectricityQuery(resolvedRoomCode) == true
                         if (!opened) notice = "未能打开学校查询页，请重试"
                     },
@@ -150,6 +160,22 @@ fun GuetElectricityScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (resolvedRoomCode.isNotEmpty()) "查询 $resolvedRoomCode 电费" else "查询电费")
+                }
+            }
+            if (building.isNotEmpty() || dorm.isNotEmpty() || rawRoom.isNotEmpty()) {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        TextButton(onClick = {
+                            rawMode = false
+                            building = ""
+                            dorm = ""
+                            rawRoom = ""
+                            notice = null
+                            platform?.saveElectricityRoom(GuetElectricitySavedRoom())
+                        }) {
+                            Text("清除已记住的宿舍")
+                        }
+                    }
                 }
             }
             notice?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }

@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.45：教务查询加固、实验课表、开课分页与本地 GPA 估算。
-        versionCode = 80
-        versionName = "2.2.0-guet.45"
+        // guet.46：电费查询自动记住上次输入的楼栋号、宿舍号与完整编码，支持一键清除。
+        versionCode = 81
+        versionName = "2.2.0-guet.46"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
