@@ -13,6 +13,8 @@ internal object GuetAcademicErrors {
             "课表页未提供 bizTypeId，无法确认已选课程查询参数" -> "课表页未提供查询所需的 bizTypeId，已停止请求"
             "学生信息页中没有匹配当前学号的 studentId" -> "学生信息未匹配当前账号，已停止请求"
             "会话已过期，请重新登录" -> "会话已过期，请重新登录"
+            "未获取到实验系统令牌，请确认账号已开通实验教学系统" -> "未获取到实验系统令牌，请确认账号已开通实验教学系统"
+            "日期格式无效" -> "日期格式无效"
             "请先选择校区" -> "请先选择校区"
             "请至少选择一个节次" -> "请至少选择一个节次"
             else -> {
@@ -23,5 +25,5 @@ internal object GuetAcademicErrors {
         }
     }
 
-    private val SAFE_HTTP_STATUS = Regex("^(空教室接口返回|教务返回|获取教学楼失败（)HTTP \\d{3}）?$")
+    private val SAFE_HTTP_STATUS = Regex("^((空教室接口返回|教务返回) HTTP \\d{3}|获取教学楼失败（HTTP \\d{3}）)$")
 }

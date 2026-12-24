@@ -5,6 +5,31 @@ import org.junit.Test
 
 /** 人工构造的本科新一代教务协议样例测试，不声称是真机响应回放。 */
 class GuetAcademicParserTest {
+    @Test fun labScheduleReadsNestedDatesAndCourseDetails() {
+        val raw = """{"result":[{"weekNum":2,"dayVos":[{
+            "schoolTime":"2026-03-10","weekDay":2,"scheduleItemList":[
+                {"taskName":"电路实验","subjectName":"电路","lessonBegin":3,"lessonEnd":4,
+                 "labNames":["甲室","乙室"],"teacherName":"示例教师","description":"带实验册"},
+                {"taskName":" ","subjectName":"物理实验","labNames":"丙室"}
+            ]}]}]}"""
+        val rows = GuetAcademicParser.labSchedule(raw)
+        assertEquals(listOf("电路实验", "物理实验"), rows.map { it.title })
+        assertEquals("2026-03-10", rows.first().subtitle)
+        assertEquals(mapOf(
+            "周次" to "2", "星期" to "2", "节次" to "3-4", "实验室" to "甲室、乙室",
+            "教师" to "示例教师", "说明" to "带实验册"
+        ), rows.first().fields.toMap())
+        assertEquals("丙室", rows.last().fields.toMap()["实验室"])
+    }
+
+    @Test fun labScheduleToleratesMissingArraysAndMalformedItems() {
+        assertTrue(GuetAcademicParser.labSchedule("{}").isEmpty())
+        assertTrue(GuetAcademicParser.labSchedule("""{"result":[]}""").isEmpty())
+        val raw = """{"result":[null,{}, {"dayVos":[null,{},
+            {"scheduleItemList":[null,{},42,{"taskName":"有效记录"}]}]}]}"""
+        assertEquals("有效记录", GuetAcademicParser.labSchedule(raw).single().title)
+    }
+
     @Test fun studentIdMustMatchCurrentAccount() {
         val html = """<script>var studentsList = [{"id":111,"code":"other"},{"id":222,"code":"test-user"}];</script>"""
         assertEquals("222", GuetAcademicParser.studentId(html, "test-user"))

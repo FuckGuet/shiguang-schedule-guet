@@ -20,7 +20,7 @@ interface GuetAccountService {
     fun savedUsername(): String?
 
     /** 用户主动请求的只读教务查询，不改动本地课表或校方记录。 */
-    suspend fun queryAcademic(feature: GuetAcademicFeature, semesterId: String? = null): GuetAcademicResult
+    suspend fun queryAcademic(feature: GuetAcademicFeature, semesterId: String? = null, page: Int = 1): GuetAcademicResult
 
     /** 原生加载空教室筛选项（校区、教学楼、教室类型）。 */
     suspend fun loadClassroomOptions(): GuetClassroomOptionsResult =

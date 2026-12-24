@@ -122,6 +122,32 @@ internal object GuetAcademicParser {
         )
     }
 
+    fun labSchedule(raw: String): List<GuetAcademicEntry> {
+        fun JsonObject.rows(key: String) = (get(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val weeks = obj(raw).rows("result")
+        return buildList {
+            for (week in weeks) for (day in week.rows("dayVos")) {
+                for (row in day.rows("scheduleItemList")) {
+                    fun value(key: String) = row.text(key).ifBlank { day.text(key) }.ifBlank { week.text(key) }
+                    val title = value("taskName").ifBlank { value("subjectName") }
+                    if (title.isBlank()) continue
+                    val slots = listOf(value("lessonBegin"), value("lessonEnd"))
+                        .filter { it.isNotBlank() }.distinct().joinToString("-")
+                    val rooms = (row["labNames"] as? JsonArray)?.mapNotNull {
+                        (it as? JsonPrimitive)?.contentOrNull
+                    }?.joinToString("、") ?: value("labNames")
+                    add(GuetAcademicEntry(
+                        title, value("schoolTime"),
+                        fields(
+                            "周次" to value("weekNum"), "星期" to value("weekDay"), "节次" to slots,
+                            "实验室" to rooms, "教师" to value("teacherName"), "说明" to value("description")
+                        )
+                    ))
+                }
+            }
+        }
+    }
+
     fun grades(raw: String): List<GuetAcademicEntry> {
         val grouped = obj(raw)["semesterId2studentGrades"] as? JsonObject
             ?: error("成绩响应缺少 semesterId2studentGrades，不能当作无成绩")

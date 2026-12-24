@@ -1,24 +1,19 @@
 package com.xingheyuzhuan.shiguangschedule.data.guet
 
+import com.xingheyuzhuan.shiguangschedule.data.guet.GuetAcademicHttp.academicOrigin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single
-import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 /** 本科教务空教室原生只读 API 客户端（严格同源 HTTPS，不记录 Cookie/学号）。 */
 @Single
 class GuetEmptyClassroomClient {
-    private data class HttpResp(val code: Int, val body: String)
-
-    @Volatile
-    private var cachedDefaultCampusId: String? = null
-
-    @Volatile
-    private var cachedUnitMap: Map<String, String> = emptyMap()
+    private val defaultCampuses = ConcurrentHashMap<String, String>()
+    private val unitMaps = ConcurrentHashMap<String, Map<String, String>>()
 
     suspend fun loadOptions(host: String, cookie: String): GuetClassroomOptionsResult = withContext(Dispatchers.IO) {
         try {
@@ -27,13 +22,12 @@ class GuetEmptyClassroomClient {
             check(htmlResp.code == 200) { "教务返回 HTTP ${htmlResp.code}" }
             var (campuses, buildings, roomTypes) = GuetEmptyClassroomParser.parseOptions(htmlResp.body)
             val parsedUnits = GuetEmptyClassroomParser.parseUnits(htmlResp.body)
-            if (parsedUnits.isNotEmpty()) {
-                cachedUnitMap = parsedUnits
-            }
             val firstCampus = campuses.firstOrNull()?.id
-            cachedDefaultCampusId = firstCampus
-
-            if (!firstCampus.isNullOrBlank()) {
+            if (firstCampus.isNullOrBlank()) {
+                defaultCampuses.remove(base.host)
+            } else {
+                defaultCampuses[base.host] = firstCampus
+                if (parsedUnits.isNotEmpty()) unitMaps["${base.host}|$firstCampus"] = parsedUnits
                 refreshUnitMap(base, cookie, firstCampus)
             }
             if (buildings.isEmpty()) {
@@ -50,7 +44,7 @@ class GuetEmptyClassroomClient {
             }
             GuetLog.write(
                 "CLASSROOM",
-                "筛选项加载完成：校区=${campuses.size} 楼栋=${buildings.size} 类型=${roomTypes.size} 节次映射=${cachedUnitMap.size}"
+                "筛选项加载完成：校区=${campuses.size} 楼栋=${buildings.size} 类型=${roomTypes.size} 节次映射=${unitMaps["${base.host}|$firstCampus"]?.size ?: 0}"
             )
             GuetClassroomOptionsResult(
                 ok = true,
@@ -89,19 +83,13 @@ class GuetEmptyClassroomClient {
     ): GuetClassroomQueryResult = withContext(Dispatchers.IO) {
         try {
             val base = academicOrigin(host)
-            var effectiveCampusId = req.campusId?.takeIf { it.isNotBlank() } ?: cachedDefaultCampusId
-            if (effectiveCampusId.isNullOrBlank() || cachedUnitMap.isEmpty()) {
-                val opts = loadOptions(host, cookie)
-                if (effectiveCampusId.isNullOrBlank()) {
-                    effectiveCampusId = opts.campuses.firstOrNull()?.id ?: cachedDefaultCampusId
-                }
-            }
-            val effectiveReq = if (req.campusId.isNullOrBlank() && !effectiveCampusId.isNullOrBlank()) {
-                req.copy(campusId = effectiveCampusId)
-            } else {
-                req
-            }
-            val payload = GuetEmptyClassroomParser.buildFreeListPayload(effectiveReq, cachedUnitMap)
+            val campusId = req.campusId?.takeIf { it.isNotBlank() }
+                ?: defaultCampuses[base.host]
+                ?: loadOptions(host, cookie).campuses.firstOrNull()?.id
+            require(!campusId.isNullOrBlank()) { "请先选择校区" }
+            val key = "${base.host}|$campusId"
+            if (unitMaps[key] == null) refreshUnitMap(base, cookie, campusId)
+            val payload = GuetEmptyClassroomParser.buildFreeListPayload(req.copy(campusId = campusId), unitMaps[key].orEmpty())
             val resp = request(
                 base = base,
                 method = "POST",
@@ -132,15 +120,7 @@ class GuetEmptyClassroomClient {
             .getOrNull()?.takeIf { it.code == 200 }
             ?.let { GuetEmptyClassroomParser.parseUnitsJson(it.body) }
             ?.takeIf { it.isNotEmpty() }
-            ?.let { cachedUnitMap = it }
-    }
-
-    private fun academicOrigin(host: String): URI {
-        val base = URI(host)
-        require(base.scheme == "https" && base.host in ALLOWED_HOSTS && base.port == -1 &&
-            base.rawUserInfo == null && base.rawQuery == null && base.rawFragment == null &&
-            (base.rawPath.isNullOrEmpty() || base.rawPath == "/")) { "教务来源不在允许范围" }
-        return URI("https://${base.host}/")
+            ?.let { unitMaps["${base.host}|$campusId"] = it }
     }
 
     private fun request(
@@ -149,72 +129,10 @@ class GuetEmptyClassroomClient {
         path: String,
         cookie: String,
         jsonBody: String? = null
-    ): HttpResp {
-        require(cookie.isNotBlank()) { "会话已过期，请重新登录" }
-        var uri = base.resolve(path)
-        var currentMethod = method
-        var currentBody = jsonBody
-        repeat(4) { attempt ->
-            require(uri.scheme == "https" && uri.host == base.host && uri.port == base.port &&
-                uri.rawUserInfo == null) {
-                "请求或跳转离开当前教务主机，已停止（不外发会话）"
-            }
-            val conn = uri.toURL().openConnection() as HttpURLConnection
-            try {
-                conn.requestMethod = currentMethod
-                conn.connectTimeout = 12_000
-                conn.readTimeout = 20_000
-                conn.instanceFollowRedirects = false
-                conn.setRequestProperty("Cookie", cookie)
-                conn.setRequestProperty("Accept", "application/json, text/html, */*")
-                conn.setRequestProperty("X-Requested-With", "XMLHttpRequest")
-                currentBody?.let { payload ->
-                    conn.doOutput = true
-                    conn.setRequestProperty("Content-Type", "application/json;charset=UTF-8")
-                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                }
-                val code = conn.responseCode
-                val safePath = uri.path.replace(Regex("/[0-9]+(?=/|$)"), "/{id}")
-                GuetLog.write("CLASSROOM", "$currentMethod $safePath HTTP=$code")
-                if (code in 300..399) {
-                    check(attempt < 3) { "教务跳转次数过多" }
-                    val location = conn.getHeaderField("Location") ?: error("重定向缺少地址")
-                    val next = uri.resolve(location)
-                    check(!Regex("authserver|/ldap/login|/sso/login").containsMatchIn(next.path)) { "会话已过期，请重新登录" }
-                    if (code != 307 && code != 308) {
-                        currentMethod = "GET"
-                        currentBody = null
-                    }
-                    uri = next
-                } else {
-                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val body = stream?.use { s ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val count = s.read(buffer)
-                            if (count < 0) break
-                            check(output.size() + count <= MAX_RESPONSE_BYTES) { "响应过大，已停止解析" }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toString("UTF-8")
-                    }.orEmpty()
-                    if (code == 200) {
-                        check(!Regex("pwdEncryptSalt|<title>[^<]*统一身份认证", RegexOption.IGNORE_CASE).containsMatchIn(body)) {
-                            "会话已过期，请重新登录"
-                        }
-                    }
-                    return HttpResp(code, body)
-                }
-            } finally {
-                conn.disconnect()
-            }
-        }
-        error("教务跳转次数过多")
-    }
-
-    private companion object {
-        val ALLOWED_HOSTS = setOf("bkjwtest.guet.edu.cn", "bkjw.guet.edu.cn")
-        const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
-    }
+    ) = GuetAcademicHttp.request(
+        base, method, path, cookie,
+        extraHeaders = mapOf("X-Requested-With" to "XMLHttpRequest"),
+        jsonBody = jsonBody,
+        logTag = "CLASSROOM"
+    )
 }

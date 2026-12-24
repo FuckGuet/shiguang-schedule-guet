@@ -57,7 +57,7 @@ class GuetAutoLogin(
             when (val outcome = tryHost(host, username, password)) {
                 is Outcome.Failed -> {
                     lastMessage = outcome.message
-                    Log.d(TAG, "$host 登录失败：${outcome.message}")
+                    if (BuildConfig.DEBUG) Log.d(TAG, "$host 登录失败")
                 }
                 else -> return@withContext outcome
             }
@@ -74,7 +74,7 @@ class GuetAutoLogin(
             val loginPage = loginResp.second ?: ""
 
             val needCaptcha = NEED_CAPTCHA.containsMatchIn(loginPage)
-            Log.d(TAG, "$host NEED_CAPTCHA=$needCaptcha")
+            if (BuildConfig.DEBUG) Log.d(TAG, "$host NEED_CAPTCHA=$needCaptcha")
 
             // 情况一：初始页面未要求验证码，直接尝试；若服务端动态要求验证码，则保留当前 jar 会话 Cookie 无缝转入 OCR 重试。
             if (!needCaptcha) {
@@ -86,7 +86,7 @@ class GuetAutoLogin(
                     is PostResult.Rejected -> return classifyRejection(result.message)
                     is PostResult.Error -> return Outcome.Failed(result.message)
                     PostResult.CaptchaWrong -> {
-                        Log.d(TAG, "$host 首次提交后动态要求验证码，保留会话 Cookie 转入 OCR 重试")
+                        if (BuildConfig.DEBUG) Log.d(TAG, "$host 首次提交后动态要求验证码，保留会话 Cookie 转入 OCR 重试")
                     }
                 }
             }
@@ -102,7 +102,7 @@ class GuetAutoLogin(
                     return Outcome.CaptchaRequired
                 }
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "第 ${attempt + 1} 次识别验证码='$code'")
+                    Log.d(TAG, "第 ${attempt + 1} 次识别完成")
                 }
 
                 when (val result = postLogin(host, username, password, captcha = code, jar = jar)) {
@@ -156,7 +156,7 @@ class GuetAutoLogin(
 
         if (json.optBoolean("result", false)) {
             val cookieHeader = jar.entries.joinToString("; ") { "${it.key}=${it.value}" }
-            Log.d(TAG, "$host 登录成功，取得 ${jar.size} 个 Cookie")
+            if (BuildConfig.DEBUG) Log.d(TAG, "$host 登录成功，取得 ${jar.size} 个 Cookie")
             return PostResult.Ok(cookieHeader)
         }
 
@@ -245,7 +245,7 @@ class GuetAutoLogin(
                 return code to data
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "请求失败 $currentUri : ${e.message}")
+                    Log.d(TAG, "请求失败：${e.javaClass.simpleName}")
                 }
                 return null
             } finally {

@@ -89,6 +89,7 @@ fun GuetAccountScreen(
     var selectedFeature by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSemesterId by rememberSaveable { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<GuetAcademicResult?>(null) }
+    var pageFailed by remember { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var slotDerived by remember { mutableStateOf(service?.slotMode() == "derived") }
     var logEnabled by remember { mutableStateOf(service?.isGuetLogEnabled() ?: false) }
@@ -120,12 +121,26 @@ fun GuetAccountScreen(
             tab = 2
             return
         }
+        pageFailed = false
         selectedFeature = feature.name
         selectedSemesterId = semesterId
         search = ""
         result = null
         runTask("正在查询${feature.title}") {
             result = service.queryAcademic(feature, semesterId)
+        }
+    }
+
+    fun loadMore(current: GuetAcademicResult) {
+        if (service == null || busy || !current.hasMore) return
+        val semesterId = selectedSemesterId
+        runTask("正在加载更多开课记录") {
+            pageFailed = false
+            val next = service.queryAcademic(current.feature, semesterId, current.page + 1)
+            if (result === current && semesterId == selectedSemesterId) {
+                pageFailed = !next.ok || next.page != current.page + 1
+                if (!pageFailed) result = next.copy(entries = current.entries + next.entries)
+            }
         }
     }
 
@@ -372,7 +387,7 @@ fun GuetAccountScreen(
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                                             )
                                             Text(
-                                                text = "登录后即可使用成绩、课表、考试、培养方案、全校开课与学籍只读查询。",
+                                                text = "登录后即可使用成绩、课表、实验课表、考试、培养方案、全校开课与学籍只读查询。",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                                             )
@@ -464,6 +479,10 @@ fun GuetAccountScreen(
                                 }
                             }
 
+                            if (current.feature == GuetAcademicFeature.GRADES && current.ok) {
+                                item { GpaEstimateCard(current.entries) }
+                            }
+
                             if (current.entries.isNotEmpty()) {
                                 item {
                                     OutlinedTextField(
@@ -484,6 +503,20 @@ fun GuetAccountScreen(
 
                                 items(filtered) { entry ->
                                     AcademicResultCard(entry)
+                                }
+                            }
+                            if (current.feature == GuetAcademicFeature.ALL_SCHOOL_COURSES && current.hasMore) {
+                                if (pageFailed || failed) {
+                                    item { Text("加载失败，已保留之前的开课记录，请重试", color = MaterialTheme.colorScheme.error) }
+                                }
+                                item {
+                                    OutlinedButton(
+                                        onClick = { loadMore(current) },
+                                        enabled = !busy,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("加载更多（已显示 ${current.entries.size} / 共 ${current.totalCount} 条）")
+                                    }
                                 }
                             }
                         }
@@ -835,6 +868,33 @@ private fun AcademicFeatureCard(
 }
 
 @Composable
+private fun GpaEstimateCard(entries: List<GuetAcademicEntry>) {
+    val summary = remember(entries) { GuetGpaCalculator.summarize(entries) }
+    fun display(value: Double): String {
+        val scaled = kotlin.math.round(value * 100).toInt()
+        return "${scaled / 100}.${(scaled % 100).toString().padStart(2, '0')}"
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("本地估算仅供参考", style = MaterialTheme.typography.titleSmall)
+            if (summary == null) {
+                Text("暂无可识别的成绩和学分", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("加权均分 ${display(summary.weightedAverage)}　五分制 GPA ${display(summary.gpa)}")
+                Text(
+                    "计入 ${summary.courseCount} 条成绩，共 ${display(summary.totalCredits)} 学分。未按重修规则去重，以教务成绩单为准。",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AcademicResultCard(entry: GuetAcademicEntry) {
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -918,6 +978,7 @@ private fun campusIconRes(action: GuetCampusAction) = when (action) {
 
 private fun academicIconRes(feature: GuetAcademicFeature) = when (feature) {
     GuetAcademicFeature.GRADES -> Res.drawable.award_star_24px
+    GuetAcademicFeature.LAB_SCHEDULE,
     GuetAcademicFeature.EXAMS -> Res.drawable.schedule_24px
     GuetAcademicFeature.SELECTED_COURSES -> Res.drawable.list_alt_24px
     GuetAcademicFeature.TRAINING_PLAN -> Res.drawable.school_24px

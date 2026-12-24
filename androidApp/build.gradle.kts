@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.44: sync upstream ShiGuangSchedule v2.2.0 (JDK 25, AGP 9.5.3, Kotlin 2.4.21, Nav3, M3 Expressive, CalDAV).
-        versionCode = 79
-        versionName = "2.2.0-guet.44"
+        // guet.45：教务查询加固、实验课表、开课分页与本地 GPA 估算。
+        versionCode = 80
+        versionName = "2.2.0-guet.45"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

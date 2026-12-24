@@ -54,7 +54,7 @@ class GuetCaptchaSolver(private val appContext: Context) {
                 val raw = api.utF8Text ?: ""
                 val cleaned = raw.replace(NOT_ALLOWED, "")
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "OCR 原始='${raw.trim()}' 清理后='$cleaned'")
+                    Log.d(TAG, "OCR 识别完成")
                 }
                 cleaned.ifEmpty { null }
             } finally {
@@ -68,7 +68,7 @@ class GuetCaptchaSolver(private val appContext: Context) {
                 }
             }
         }.getOrElse {
-            Log.w(TAG, "OCR 异常：${it.message}")
+            Log.w(TAG, "OCR 异常：${it.javaClass.simpleName}")
             null
         }
     }
@@ -92,7 +92,7 @@ class GuetCaptchaSolver(private val appContext: Context) {
                     Log.d(TAG, "已释放语言模型到 ${target.absolutePath}（${target.length()} 字节）")
                 }
             }.onFailure {
-                Log.w(TAG, "释放语言模型失败：${it.message}")
+                Log.w(TAG, "释放语言模型失败：${it.javaClass.simpleName}")
                 return null
             }
         }
