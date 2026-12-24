@@ -1,6 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.data.guet
 
 import android.util.Log
+import com.xingheyuzhuan.shiguangschedule.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single
@@ -28,7 +29,7 @@ class GuetSemesterDiscovery {
             val normalizedBase = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
             val url = normalizedBase + "student/for-std/course-table"
             val html = runCatching { httpGet(url, cookieHeader) }.getOrElse {
-                Log.w(TAG, "课表页获取失败：${it.message}")
+                Log.w(TAG, "课表页获取失败：${it.javaClass.simpleName}")
                 return@withContext Result(emptyList(), "")
             } ?: return@withContext Result(emptyList(), "")
 
@@ -44,7 +45,7 @@ class GuetSemesterDiscovery {
             }
 
             val list = found.map { Semester(it.key, it.value) }
-            Log.d(TAG, "发现学期 ${list.size} 个：${list.take(5)}")
+            if (BuildConfig.DEBUG) Log.d(TAG, "发现学期 ${list.size} 个：${list.take(5)}")
             Result(list, html)
         }
 
@@ -73,7 +74,7 @@ class GuetSemesterDiscovery {
         val monday = java.time.LocalDate.now()
             .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
         val start = monday.minusWeeks((n - 1).toLong())
-        Log.d(TAG, "由页面「第${n}周」反推开学日期：$start")
+        if (BuildConfig.DEBUG) Log.d(TAG, "由页面「第${n}周」反推开学日期：$start")
         return start.toString()
     }
 

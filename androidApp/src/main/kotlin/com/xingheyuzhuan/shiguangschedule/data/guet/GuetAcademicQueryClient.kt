@@ -1,5 +1,7 @@
 package com.xingheyuzhuan.shiguangschedule.data.guet
 
+import com.xingheyuzhuan.shiguangschedule.data.guet.GuetAcademicHttp.academicOrigin
+import com.xingheyuzhuan.shiguangschedule.data.guet.GuetAcademicHttp.request
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,15 +11,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import org.koin.core.annotation.Single
-import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 /** 查询只使用当前登录用户的同源 Cookie/JWT；不提交评教、选退课或学籍修改。 */
 @Single
 class GuetAcademicQueryClient {
-    private data class HttpResult(val code: Int, val body: String, val finalUri: URI)
-
     /** 校验现有同源 WebView 会话是否属于当前登录学号。 */
     suspend fun matchesStudent(host: String, cookie: String, username: String): Boolean = withContext(Dispatchers.IO) {
         if (cookie.isBlank() || username.isBlank()) return@withContext false
@@ -36,12 +39,14 @@ class GuetAcademicQueryClient {
         host: String,
         cookie: String,
         username: String,
-        requestedSemesterId: String? = null
+        requestedSemesterId: String? = null,
+        page: Int = 1
     ): GuetAcademicResult = withContext(Dispatchers.IO) {
         try {
             val base = academicOrigin(host)
             val studentId = resolveStudentId(base, cookie, username)
             when (feature) {
+                GuetAcademicFeature.LAB_SCHEDULE -> logAndWrap(feature, fetchLabSchedule(base, cookie))
                 GuetAcademicFeature.GRADES -> {
                     val entries = GuetAcademicParser.grades(
                         get(base, "student/for-std/grade/sheet/info/$studentId", cookie)
@@ -72,9 +77,9 @@ class GuetAcademicQueryClient {
                 }
                 GuetAcademicFeature.EXAMS -> {
                     val path = "student/for-std/exam-arrange"
-                    val page = get(base, path, cookie)
-                    val ids = GuetAcademicParser.examTypeIds(page)
-                    val entries = if (ids.isEmpty()) GuetAcademicParser.exams(page) else {
+                    val examPage = get(base, path, cookie)
+                    val ids = GuetAcademicParser.examTypeIds(examPage)
+                    val entries = if (ids.isEmpty()) GuetAcademicParser.exams(examPage) else {
                         ids.flatMap { GuetAcademicParser.exams(get(base, "$path/info/$it", cookie)) }.distinct()
                     }
                     logAndWrap(feature, entries)
@@ -90,19 +95,19 @@ class GuetAcademicQueryClient {
                             require(semesters.any { it.id == id }) { "所选学期不在开课查询列表中，请重新获取" }
                         }
                     } ?: GuetAcademicParser.currentSemesterId(html)
+                    val currentPage = page.coerceAtLeast(1)
                     val raw = get(
                         base,
-                        "student/for-std/lesson-search/semester/$semesterId/search/$studentId?queryPage__=1,120",
+                        "student/for-std/lesson-search/semester/$semesterId/search/$studentId?queryPage__=$currentPage,120",
                         cookie
                     )
                     val (entries, total) = GuetAcademicParser.allSchoolCourses(raw)
                     GuetLog.write("ACADEMIC", "${feature.title}查询完成，展示=${entries.size}/总计=$total")
-                    val msg = when {
-                        entries.isEmpty() -> "查询成功，该学期暂无公开开课记录"
-                        total > entries.size -> "已加载前 ${entries.size} 条（共 $total 条，可用上方搜索框过滤）"
-                        else -> "已查询 $total 条开课记录"
-                    }
-                    GuetAcademicResult(feature, true, msg, entries, semesters)
+                    val msg = if (total == 0) "查询成功，该学期暂无公开开课记录" else "共 $total 条开课记录，搜索仅过滤已加载内容"
+                    GuetAcademicResult(
+                        feature, true, msg, entries, semesters,
+                        page = currentPage, hasMore = currentPage * 120L < total, totalCount = total
+                    )
                 }
                 GuetAcademicFeature.STUDENT_PROFILE -> {
                     val entries = fetchStudentProfile(base, cookie, username)
@@ -159,13 +164,13 @@ class GuetAcademicQueryClient {
         val csHtml = runCatching { get(base, "student/for-std/course-select", cookie) }.getOrNull() ?: return null
         val rawToken = GuetAcademicParser.ssoToken(csHtml) ?: return null
         val first = runCatching {
-            requestWithUri(base, "GET", "course-selection-api/api/v1/student/course-select/multiple-students", cookie, authToken = rawToken)
+            request(base, "GET", "course-selection-api/api/v1/student/course-select/multiple-students", cookie, extraHeaders = mapOf("Authorization" to rawToken))
         }.getOrNull()
         if (first != null && first.code == 200) return first.body
         if (first?.code == 401) {
             val exchanged = exchangeToken(base, cookie, rawToken) ?: return null
             val second = runCatching {
-                requestWithUri(base, "GET", "course-selection-api/api/v1/student/course-select/multiple-students", cookie, authToken = exchanged)
+                request(base, "GET", "course-selection-api/api/v1/student/course-select/multiple-students", cookie, extraHeaders = mapOf("Authorization" to exchanged))
             }.getOrNull()
             if (second != null && second.code == 200) return second.body
         }
@@ -175,7 +180,7 @@ class GuetAcademicQueryClient {
     private fun exchangeToken(base: URI, cookie: String, rawToken: String): String? {
         val payload = """{"token":"${rawToken.replace("\"", "")}"}"""
         val resp = runCatching {
-            requestWithUri(
+            request(
                 base = base,
                 method = "POST",
                 path = "course-selection-api/evaluation/token-check",
@@ -193,98 +198,47 @@ class GuetAcademicQueryClient {
         }.getOrNull()
     }
 
-    private fun academicOrigin(host: String): URI {
-        val base = URI(host)
-        require(base.scheme == "https" && base.host in ALLOWED_HOSTS && base.port == -1 &&
-            base.rawUserInfo == null && base.rawQuery == null && base.rawFragment == null &&
-            (base.rawPath.isNullOrEmpty() || base.rawPath == "/")) { "教务来源不在允许范围" }
-        return URI("https://${base.host}/")
+    private fun fetchLabSchedule(base: URI, cookie: String): List<GuetAcademicEntry> {
+        // 只读取跳转头，不访问 Location 指向的地址。
+        val ticket = request(
+            base, "GET", "student/for-std/extra-system/newcapec-experiment/course/stu", cookie,
+            followRedirects = false
+        )
+        val eduToken = Regex("token=([^&]+)").find(ticket.location.orEmpty())
+            ?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: error(LAB_TOKEN_ERROR)
+        val path = "guet-lab-system/api/authentication/getAccessTokenByEduToken?token=" +
+            URLEncoder.encode(eduToken, "UTF-8")
+        val root = json.parseToJsonElement(get(base, path, cookie)) as? JsonObject
+        val result = root?.get("result") as? JsonObject
+        val accessToken = (result?.get("token") as? JsonPrimitive)?.takeIf { it.isString }
+            ?.contentOrNull?.takeIf { it.isNotBlank() } ?: error(LAB_TOKEN_ERROR)
+
+        val zone = TimeZone.getTimeZone("GMT+8")
+        val calendar = Calendar.getInstance(zone)
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }
+        calendar.add(Calendar.DAY_OF_YEAR, -240)
+        val start = format.format(calendar.time)
+        calendar.add(Calendar.DAY_OF_YEAR, 480)
+        val end = format.format(calendar.time)
+        val response = request(
+            base, "GET",
+            "guet-lab-system/schedule/mesCourseScheduleItem/queryScheduleInfo?type=6&startDate=$start&endDate=$end",
+            cookie, extraHeaders = mapOf("X-Access-Token" to accessToken)
+        )
+        check(response.code == 200) { "教务返回 HTTP ${response.code}" }
+        return GuetAcademicParser.labSchedule(response.body)
     }
 
     private fun get(base: URI, path: String, cookie: String): String = getWithUri(base, path, cookie).body
 
-    private fun getWithUri(base: URI, path: String, cookie: String): HttpResult {
-        val res = requestWithUri(base, "GET", path, cookie)
+    private fun getWithUri(base: URI, path: String, cookie: String): GuetAcademicHttp.HttpResp {
+        val res = request(base, "GET", path, cookie)
         check(res.code == 200) { "教务返回 HTTP ${res.code}" }
         return res
     }
 
-    private fun requestWithUri(
-        base: URI,
-        method: String,
-        path: String,
-        cookie: String,
-        authToken: String? = null,
-        jsonBody: String? = null
-    ): HttpResult {
-        require(cookie.isNotBlank()) { "会话已过期，请重新登录" }
-        var uri = base.resolve(path)
-        var currentMethod = method
-        var currentBody = jsonBody
-        repeat(4) { attempt ->
-            require(uri.scheme == "https" && uri.host == base.host && uri.port == base.port &&
-                uri.rawUserInfo == null) {
-                "请求或跳转离开当前教务主机，已停止（不外发会话）"
-            }
-            val conn = uri.toURL().openConnection() as HttpURLConnection
-            try {
-                conn.requestMethod = currentMethod
-                conn.connectTimeout = 12_000
-                conn.readTimeout = 20_000
-                conn.instanceFollowRedirects = false
-                conn.setRequestProperty("Cookie", cookie)
-                conn.setRequestProperty("Accept", "application/json, text/html, */*")
-                if (!authToken.isNullOrBlank()) {
-                    conn.setRequestProperty("Authorization", authToken)
-                }
-                currentBody?.let { payload ->
-                    conn.doOutput = true
-                    conn.setRequestProperty("Content-Type", "application/json;charset=UTF-8")
-                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                }
-                val code = conn.responseCode
-                val safePath = uri.path.replace(Regex("/[0-9]+(?=/|$)"), "/{id}")
-                GuetLog.write("ACADEMIC", "$currentMethod $safePath HTTP=$code")
-                if (code in 300..399) {
-                    check(attempt < 3) { "教务跳转次数过多" }
-                    val location = conn.getHeaderField("Location") ?: error("重定向缺少地址")
-                    val next = uri.resolve(location)
-                    check(!Regex("authserver|/ldap/login|/sso/login").containsMatchIn(next.path)) { "会话已过期，请重新登录" }
-                    if (code != 307 && code != 308) {
-                        currentMethod = "GET"
-                        currentBody = null
-                    }
-                    uri = next
-                } else {
-                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val body = stream?.use { s ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val count = s.read(buffer)
-                            if (count < 0) break
-                            check(output.size() + count <= MAX_RESPONSE_BYTES) { "响应过大，已停止解析" }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toString("UTF-8")
-                    }.orEmpty()
-                    if (code == 200) {
-                        check(!Regex("pwdEncryptSalt|<title>[^<]*统一身份认证", RegexOption.IGNORE_CASE).containsMatchIn(body)) {
-                            "会话已过期，请重新登录"
-                        }
-                    }
-                    return HttpResult(code, body, uri)
-                }
-            } finally {
-                conn.disconnect()
-            }
-        }
-        error("教务跳转次数过多")
-    }
-
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
-        val ALLOWED_HOSTS = setOf("bkjwtest.guet.edu.cn", "bkjw.guet.edu.cn")
-        const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+        const val LAB_TOKEN_ERROR = "未获取到实验系统令牌，请确认账号已开通实验教学系统"
     }
 }

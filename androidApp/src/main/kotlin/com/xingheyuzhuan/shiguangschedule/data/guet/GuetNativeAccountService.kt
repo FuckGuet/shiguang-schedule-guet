@@ -42,7 +42,7 @@ class GuetNativeAccountService(
 
     override fun savedUsername(): String? = credentialStore.load()?.first
 
-    override suspend fun queryAcademic(feature: GuetAcademicFeature, semesterId: String?): GuetAcademicResult {
+    override suspend fun queryAcademic(feature: GuetAcademicFeature, semesterId: String?, page: Int): GuetAcademicResult {
         val username = credentialStore.load()?.first
             ?: return GuetAcademicResult(feature, false, "请先保存并登录教务账号")
         // Existing timetable-import sessions are accepted only after the school's student-info
@@ -52,12 +52,12 @@ class GuetNativeAccountService(
                 runCatching { CookieManager.getInstance().getCookie(host) }.getOrNull().orEmpty()
             }
             if (academicQueryClient.matchesStudent(host, cookie, username)) {
-                return academicQueryClient.query(feature, host, cookie, username, semesterId)
+                return academicQueryClient.query(feature, host, cookie, username, semesterId, page)
             }
         }
         return when (val login = autoLogin.login()) {
             is GuetAutoLogin.Outcome.Success -> {
-                academicQueryClient.query(feature, login.host, login.cookieHeader, username, semesterId)
+                academicQueryClient.query(feature, login.host, login.cookieHeader, username, semesterId, page)
             }
             GuetAutoLogin.Outcome.CaptchaRequired -> GuetAcademicResult(feature, false, "需要验证码，请先通过页面登录完成验证")
             is GuetAutoLogin.Outcome.WrongCredentials -> GuetAcademicResult(feature, false, "账号或密码不正确：${login.message}")
