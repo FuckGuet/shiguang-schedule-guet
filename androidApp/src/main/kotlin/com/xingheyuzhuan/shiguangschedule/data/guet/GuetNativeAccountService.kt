@@ -25,6 +25,7 @@ import org.koin.core.annotation.Single
 class GuetNativeAccountService(
     private val appContext: android.content.Context,
     private val credentialStore: GuetCredentialStore,
+    private val casCookieStore: GuetCasCookieStore,
     private val autoLogin: GuetAutoLogin,
     private val timetableClient: GuetTimetableClient,
     private val semesterDiscovery: GuetSemesterDiscovery,
@@ -297,7 +298,8 @@ class GuetNativeAccountService(
 
     override fun signOut() {
         credentialStore.clear()
-        Log.d(TAG, "已清除本地保存的账号凭据")
+        casCookieStore.clear()
+        Log.d(TAG, "已清除本地保存的账号凭据与统一认证信任票据")
     }
 
     override suspend fun startAcademicCaptcha(): GuetNativeAuthChallenge.Captcha? {

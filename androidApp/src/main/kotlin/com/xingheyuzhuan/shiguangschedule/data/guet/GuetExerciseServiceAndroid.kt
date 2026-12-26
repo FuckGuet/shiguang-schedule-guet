@@ -23,7 +23,8 @@ import java.time.ZoneId
 @Single(createdAtStart = true)
 class GuetExerciseServiceAndroid(
     private val context: Context,
-    private val credentialStore: GuetCredentialStore
+    private val credentialStore: GuetCredentialStore,
+    private val casCookieStore: GuetCasCookieStore
 ) : GuetExerciseService {
     private val store = GuetExerciseTokenStore(context)
     private val lock = Mutex()
@@ -99,6 +100,7 @@ class GuetExerciseServiceAndroid(
                     username = username,
                     password = password,
                     allowedHosts = setOf(GuetExerciseEndpoints.WEBVPN_HOST, GuetExerciseEndpoints.CAS_HOST),
+                    initialCookies = casCookieStore.load(username),
                     bfpProvider = ::getOrCreateBfp,
                     followCallbackTarget = true
                 ) { url, cookies ->
@@ -115,6 +117,7 @@ class GuetExerciseServiceAndroid(
                 }
                 when (vpnOutcome) {
                     is CasAuthOutcome.Success -> {
+                        casCookieStore.saveMerged(username, vpnOutcome.cookies)
                         val vpnCookie = vpnOutcome.cookieHeaderFor(GuetExerciseEndpoints.WEBVPN_HOST)
                         if (vpnCookie.isBlank()) {
                             return ExerciseResult(
@@ -219,13 +222,14 @@ class GuetExerciseServiceAndroid(
         if (GuetExercisePolicy.parameter(rawQuery, "redirect_uri") != GuetExerciseEndpoints.CALLBACK) {
             return ExerciseResult(message = "学校回调地址校验未通过。", needAuth = true)
         }
+        val mergedCookies = GuetCasCookieStore.mergeCookies(casCookieStore.load(username), initialCookies)
         val outcome = try {
             GuetCasAuthClient.startAuth(
                 entryUrl = authorizeUrl,
                 username = username,
                 password = password,
                 allowedHosts = setOf(GuetExerciseEndpoints.CAS_HOST, GuetExerciseEndpoints.WEBVPN_HOST),
-                initialCookies = initialCookies,
+                initialCookies = mergedCookies,
                 bfpProvider = ::getOrCreateBfp
             ) { url, _ -> GuetExercisePolicy.callback(url) != null }
         } catch (e: Exception) {
@@ -253,6 +257,7 @@ class GuetExerciseServiceAndroid(
         mode: LoginMode
     ): ExerciseResult? = when (outcome) {
         is CasAuthOutcome.Success -> {
+            casCookieStore.saveMerged(username, outcome.cookies)
             val cb = GuetExercisePolicy.callback(outcome.finalUrl)
             if (cb == null || cb.second != expectedState) {
                 ExerciseResult(message = "授权状态校验失败，请重试。", needAuth = true)
@@ -454,6 +459,7 @@ class GuetExerciseServiceAndroid(
     ): ExerciseResult = when (ctx.stage) {
         PendingCasContext.Stage.WEBVPN_PORTAL -> when (outcome) {
             is CasAuthOutcome.Success -> {
+                casCookieStore.saveMerged(ctx.username, outcome.cookies)
                 val vpnCookie = outcome.cookieHeaderFor(GuetExerciseEndpoints.WEBVPN_HOST)
                 if (vpnCookie.isBlank()) {
                     ExerciseResult(message = "WebVPN 会话获取失败，请重试。", needAuth = true)
@@ -629,7 +635,12 @@ class GuetExerciseServiceAndroid(
     override suspend fun authorize(channel: GuetExerciseChannel, clear: Boolean): Boolean {
         if (clear) withContext(Dispatchers.IO) {
             lock.withLock {
-                try { store.clear() } finally { clearLocal() }
+                try {
+                    store.clear()
+                    casCookieStore.clear()
+                } finally {
+                    clearLocal()
+                }
             }
         }
         if (Build.VERSION.SDK_INT < 28) return false

@@ -7,11 +7,13 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="guet_credentials.xml" />
         <exclude domain="sharedpref" path="guet_exercise_tokens.xml" />
+        <exclude domain="sharedpref" path="guet_cas_cookies.xml" />
         <exclude domain="root" path="no_backup/guet_face_cache" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="guet_credentials.xml" />
         <exclude domain="sharedpref" path="guet_exercise_tokens.xml" />
+        <exclude domain="sharedpref" path="guet_cas_cookies.xml" />
         <exclude domain="root" path="no_backup/guet_face_cache" />
     </device-transfer>
 </data-extraction-rules>
