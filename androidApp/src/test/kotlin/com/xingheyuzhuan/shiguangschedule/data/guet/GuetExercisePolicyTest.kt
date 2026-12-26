@@ -6,6 +6,23 @@ import com.xingheyuzhuan.shiguangschedule.data.guet.GuetExercisePolicy as Policy
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetExerciseEndpoints as E
 
 class GuetExercisePolicyTest {
+    @Test fun photoOriginsAndHeaders() {
+        val path = "/admin-api/infra/file/1/demo.jpg?sign=sample"
+        for (channel in GuetExerciseChannel.entries) {
+            val base = E.base(channel)
+            assertEquals(base + path, Policy.allowedFacePhotoUrl(path, channel))
+            assertEquals(base + path, Policy.allowedFacePhotoUrl(base + path, channel))
+            for (bad in listOf("https://example.invalid$path", "/other", path.replace("1", ".."),
+                path.replace("1", "%2e%2e"), "$path#fragment")) assertNull(Policy.allowedFacePhotoUrl(bad, channel))
+            val headers = Policy.uploadHeaders("sample", channel, "demo=value")
+            assertFalse(headers.containsKey("tenant-id"))
+            assertEquals(channel == GuetExerciseChannel.WEBVPN, headers.containsKey("Cookie"))
+            assertEquals(channel == GuetExerciseChannel.CAMPUS_DIRECT, headers.containsKey("x-kl-kfa-ajax-request"))
+        }
+        assertTrue(Policy.isPhoto("RIFF0000WEBP".encodeToByteArray()))
+        assertFalse(Policy.isPhoto("<html>error</html>".encodeToByteArray()))
+    }
+
     @Test fun restrictsWebViewOrigins() {
         val vpn = GuetExerciseChannel.WEBVPN
         val direct = GuetExerciseChannel.CAMPUS_DIRECT

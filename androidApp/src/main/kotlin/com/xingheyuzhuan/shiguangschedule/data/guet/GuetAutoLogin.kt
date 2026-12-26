@@ -9,6 +9,8 @@ import org.json.JSONObject
 import org.koin.core.annotation.Single
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * GUET 专版：教务会话过期后的自动重新登录（含验证码 OCR）。
@@ -45,6 +47,70 @@ class GuetAutoLogin(
         data object CaptchaWrong : PostResult
         data class Rejected(val message: String) : PostResult
         data class Error(val message: String) : PostResult
+    }
+
+    data class ManualCaptchaSession(
+        val sessionId: String,
+        val imageBytes: ByteArray
+    )
+
+    private class PendingManualSession(
+        val host: String,
+        val username: String,
+        val password: String,
+        val jar: MutableMap<String, String>,
+        val createdAt: Long = System.currentTimeMillis()
+    )
+
+    private val manualSessions = ConcurrentHashMap<String, PendingManualSession>()
+
+    /** 启动一次原生手动验证码会话（保留同源 Cookie Jar，供拾光原生弹窗展示）。 */
+    suspend fun startManualCaptcha(): ManualCaptchaSession? = withContext(Dispatchers.IO) {
+        pruneManualSessions()
+        val (username, password) = credentialStore.load() ?: return@withContext null
+        for (host in HOSTS) {
+            val jar = LinkedHashMap<String, String>()
+            val loginResp = request("$host/student/ldap/login", "GET", null, jar) ?: continue
+            if (loginResp.first != 200) continue
+            val captchaBytes = requestBytes("$host/student/ldap/login-captcha?d=${System.currentTimeMillis()}", jar)
+                ?: continue
+            if (captchaBytes.isEmpty()) continue
+            val id = UUID.randomUUID().toString()
+            manualSessions[id] = PendingManualSession(host, username, password, jar)
+            return@withContext ManualCaptchaSession(id, captchaBytes)
+        }
+        null
+    }
+
+    suspend fun refreshManualCaptcha(sessionId: String): ManualCaptchaSession? = withContext(Dispatchers.IO) {
+        val pending = manualSessions[sessionId] ?: return@withContext null
+        val bytes = requestBytes("${pending.host}/student/ldap/login-captcha?d=${System.currentTimeMillis()}", pending.jar)
+            ?: return@withContext null
+        if (bytes.isEmpty()) return@withContext null
+        ManualCaptchaSession(sessionId, bytes)
+    }
+
+    suspend fun submitManualCaptcha(sessionId: String, code: String): Outcome = withContext(Dispatchers.IO) {
+        val pending = manualSessions[sessionId]
+            ?: return@withContext Outcome.Failed("验证码会话已过期，请刷新重试")
+        when (val result = postLogin(pending.host, pending.username, pending.password, captcha = code.trim(), jar = pending.jar)) {
+            is PostResult.Ok -> {
+                manualSessions.remove(sessionId)
+                seedWebViewCookies(pending.host, pending.jar)
+                Outcome.Success(result.cookieHeader, pending.host)
+            }
+            PostResult.CaptchaWrong -> Outcome.CaptchaRequired
+            is PostResult.Rejected -> {
+                manualSessions.remove(sessionId)
+                classifyRejection(result.message)
+            }
+            is PostResult.Error -> Outcome.Failed(result.message)
+        }
+    }
+
+    private fun pruneManualSessions() {
+        val now = System.currentTimeMillis()
+        manualSessions.entries.removeIf { now - it.value.createdAt > 5 * 60 * 1000L }
     }
 
     suspend fun login(): Outcome = withContext(Dispatchers.IO) {

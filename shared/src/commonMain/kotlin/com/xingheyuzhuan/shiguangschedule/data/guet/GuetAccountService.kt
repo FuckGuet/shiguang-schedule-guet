@@ -50,11 +50,22 @@ interface GuetAccountService {
 
     /** 清除已保存的凭据（不影响已导入课表）。 */
     fun signOut()
+
+    /** 启动一次教务原生图形验证码会话（OCR 失败时供拾光原生弹窗展示）。 */
+    suspend fun startAcademicCaptcha(): com.xingheyuzhuan.shiguangschedule.ui.settings.guet.GuetNativeAuthChallenge.Captcha? = null
+
+    /** 刷新教务原生图形验证码图片。 */
+    suspend fun refreshAcademicCaptcha(sessionId: String): com.xingheyuzhuan.shiguangschedule.ui.settings.guet.GuetNativeAuthChallenge.Captcha? = null
+
+    /** 提交教务原生图形验证码，成功后会话 Cookie 自动写回供后续操作复用。 */
+    suspend fun submitAcademicCaptcha(sessionId: String, code: String): GuetSyncResult =
+        GuetSyncResult(false, "当前平台不支持原生验证码提交")
 }
 
 data class GuetSyncResult(
     val ok: Boolean,
-    val message: String
+    val message: String,
+    val needCaptcha: Boolean = false
 )
 
 object GuetAccountServiceRegistry {

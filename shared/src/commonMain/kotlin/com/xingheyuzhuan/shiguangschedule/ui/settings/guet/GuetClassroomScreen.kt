@@ -69,6 +69,30 @@ fun GuetClassroomScreen(onBack: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var rooms by remember { mutableStateOf<List<GuetFreeClassroom>>(emptyList()) }
     var hasQueried by remember { mutableStateOf(false) }
+    var captchaChallenge by remember { mutableStateOf<GuetNativeAuthChallenge.Captcha?>(null) }
+    var captchaBusy by remember { mutableStateOf(false) }
+    var captchaError by remember { mutableStateOf("") }
+    var pendingAfterCaptcha by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun triggerCaptcha(onVerified: () -> Unit) {
+        if (service == null || captchaBusy) return
+        pendingAfterCaptcha = onVerified
+        captchaBusy = true
+        captchaError = ""
+        scope.launch {
+            try {
+                val c = service.startAcademicCaptcha()
+                if (c != null) captchaChallenge = c
+                else {
+                    failed = true
+                    status = "拉取教务验证码失败，请重试"
+                    pendingAfterCaptcha = null
+                }
+            } finally {
+                captchaBusy = false
+            }
+        }
+    }
 
     fun fetchOptions() {
         if (service == null) {
@@ -90,6 +114,7 @@ fun GuetClassroomScreen(onBack: () -> Unit) {
                 }
                 failed = !res.ok
                 status = res.message
+                if (res.needCaptcha) triggerCaptcha { fetchOptions() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -136,6 +161,7 @@ fun GuetClassroomScreen(onBack: () -> Unit) {
                 rooms = res.rooms
                 failed = !res.ok
                 status = res.message
+                if (res.needCaptcha) triggerCaptcha { executeQuery() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -150,6 +176,58 @@ fun GuetClassroomScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { fetchOptions() }
 
     PlatformBackHandler(true, onBack)
+    captchaChallenge?.let { challenge ->
+        GuetNativeAuthDialog(
+            title = "教务登录 · 图形验证码",
+            challenge = challenge,
+            busy = captchaBusy,
+            error = captchaError,
+            onDismiss = {
+                captchaChallenge = null
+                captchaError = ""
+                pendingAfterCaptcha = null
+            },
+            onRefreshCaptcha = { sid ->
+                if (service == null || captchaBusy) return@GuetNativeAuthDialog
+                captchaBusy = true
+                captchaError = ""
+                scope.launch {
+                    try {
+                        service.refreshAcademicCaptcha(sid)?.let { captchaChallenge = it }
+                            ?: run { captchaError = "刷新验证码失败，请重试" }
+                    } finally {
+                        captchaBusy = false
+                    }
+                }
+            },
+            onSubmitCaptcha = { sid, code ->
+                if (service == null || captchaBusy) return@GuetNativeAuthDialog
+                captchaBusy = true
+                captchaError = ""
+                scope.launch {
+                    try {
+                        val reply = service.submitAcademicCaptcha(sid, code)
+                        if (reply.ok) {
+                            val next = pendingAfterCaptcha
+                            captchaChallenge = null
+                            pendingAfterCaptcha = null
+                            next?.invoke()
+                        } else if (reply.needCaptcha) {
+                            captchaError = reply.message
+                            service.refreshAcademicCaptcha(sid)?.let { captchaChallenge = it }
+                        } else {
+                            captchaChallenge = null
+                            pendingAfterCaptcha = null
+                            failed = true
+                            status = reply.message
+                        }
+                    } finally {
+                        captchaBusy = false
+                    }
+                }
+            }
+        )
+    }
     val bottomClearance = maxOf(LocalScaffoldPadding.current.calculateBottomPadding(), 88.dp) + 24.dp
 
     Scaffold(

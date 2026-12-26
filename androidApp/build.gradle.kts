@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.47：智慧体育原生只读查询与独立授权。
-        versionCode = 82
-        versionName = "2.2.0-guet.47"
+        // guet.48：实时查询、跑步统计与人脸照片管理。
+        versionCode = 83
+        versionName = "2.2.0-guet.48"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -9,7 +9,8 @@ data class GuetClassroomOptionsResult(
     val message: String,
     val campuses: List<GuetCampusOption> = emptyList(),
     val buildings: List<GuetBuildingOption> = emptyList(),
-    val roomTypes: List<GuetRoomTypeOption> = emptyList()
+    val roomTypes: List<GuetRoomTypeOption> = emptyList(),
+    val needCaptcha: Boolean = false
 )
 
 data class GuetClassroomQueryRequest(
@@ -34,5 +35,6 @@ data class GuetFreeClassroom(
 data class GuetClassroomQueryResult(
     val ok: Boolean,
     val message: String,
-    val rooms: List<GuetFreeClassroom> = emptyList()
+    val rooms: List<GuetFreeClassroom> = emptyList(),
+    val needCaptcha: Boolean = false
 )
