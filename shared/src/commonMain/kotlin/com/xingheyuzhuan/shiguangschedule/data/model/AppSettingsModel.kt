@@ -16,6 +16,8 @@ import shiguangschedule.shared.generated.resources.Res
 import shiguangschedule.shared.generated.resources.label_calendar_sync_target_caldav
 import shiguangschedule.shared.generated.resources.label_calendar_sync_target_local
 import shiguangschedule.shared.generated.resources.nav_course_schedule
+import shiguangschedule.shared.generated.resources.nav_guet_campus
+import shiguangschedule.shared.generated.resources.nav_settings
 import shiguangschedule.shared.generated.resources.nav_today_schedule
 import shiguangschedule.shared.generated.resources.theme_dark
 import shiguangschedule.shared.generated.resources.theme_follow_system
@@ -55,7 +57,13 @@ enum class StartScreen(val value: String, val labelRes: StringResource) {
     COURSE_SCHEDULE("COURSE_SCHEDULE", Res.string.nav_course_schedule),
 
     /** 今日课表 */
-    TODAY_SCHEDULE("TODAY_SCHEDULE", Res.string.nav_today_schedule);
+    TODAY_SCHEDULE("TODAY_SCHEDULE", Res.string.nav_today_schedule),
+
+    /** 桂电校园中心 */
+    GUET_ACCOUNT("GUET_ACCOUNT", Res.string.nav_guet_campus),
+
+    /** 我的 */
+    SETTINGS("SETTINGS", Res.string.nav_settings);
 
     companion object {
         fun fromString(value: String?): StartScreen {

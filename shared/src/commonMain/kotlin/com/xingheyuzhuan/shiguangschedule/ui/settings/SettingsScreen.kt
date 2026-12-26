@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.Destination
 import com.xingheyuzhuan.shiguangschedule.data.di.TargetPlatform
 import com.xingheyuzhuan.shiguangschedule.data.di.isPlatformSupported
+import com.xingheyuzhuan.shiguangschedule.data.model.StartScreen
 import com.xingheyuzhuan.shiguangschedule.ui.components.LocalScaffoldPadding
+import com.xingheyuzhuan.shiguangschedule.ui.settings.additional.StartScreenSelectionDialog
 import com.xingheyuzhuan.shiguangschedule.ui.components.VerticalSelectionMenu
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.SettingsGroupCard
 import com.xingheyuzhuan.shiguangschedule.ui.components.settingsgroup.items.SettingsIcon
@@ -171,6 +173,7 @@ fun SettingsScreen(
             }
 
             var showDatePickerModal by remember { mutableStateOf(false) }
+            var showStartScreenDialog by remember { mutableStateOf(false) }
 
             val scaffoldPadding = LocalScaffoldPadding.current
             val layoutDirection = LocalLayoutDirection.current
@@ -208,7 +211,11 @@ fun SettingsScreen(
                     )
                 }
                 item {
-                    AdvancedSettingsSection(onNavigate = onNavigate)
+                    AdvancedSettingsSection(
+                        onNavigate = onNavigate,
+                        currentStartScreen = appSettings.startScreen,
+                        onStartScreenClick = { showStartScreenDialog = true }
+                    )
                 }
             }
 
@@ -246,6 +253,15 @@ fun SettingsScreen(
                 }
             }
 
+            StartScreenSelectionDialog(
+                showDialog = showStartScreenDialog,
+                currentSelected = appSettings.startScreen,
+                onDismiss = { showStartScreenDialog = false },
+                onConfirm = { selected ->
+                    viewModel.onStartScreenChanged(selected)
+                    showStartScreenDialog = false
+                }
+            )
         }
     }
 }
@@ -455,7 +471,9 @@ private fun GeneralSettingsSection(
 @Composable
 private fun AdvancedSettingsSection(
     modifier: Modifier = Modifier,
-    onNavigate: (Destination) -> Unit
+    onNavigate: (Destination) -> Unit,
+    currentStartScreen: StartScreen,
+    onStartScreenClick: () -> Unit
 ) {
     SettingsGroupCard(
         modifier = modifier,
@@ -551,10 +569,9 @@ private fun AdvancedSettingsSection(
         }
         item {
             SettingsRow(
-                // guet.31: service directory entry; original import/export entry remains unchanged.
-                title = "GUET 专版功能",
-                subtitle = "校园服务、教务查询、原生账号与课表工具",
-                onClick = { onNavigate(Destination.GuetAccount) },
+                title = "启动首页",
+                subtitle = "进入应用后默认显示：${stringResource(currentStartScreen.labelRes)}",
+                onClick = onStartScreenClick,
                 trailing = {
                     SettingsIcon(imageVector = vectorResource(Res.drawable.chevron_right_24px))
                 }

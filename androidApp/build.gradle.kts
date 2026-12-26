@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.57：原生接入桂电智慧课堂（我的课程/全校今日/历史回放、Media3多机位播放、AI语音全文与课件PPT，不含教室点播）。
-        versionCode = 92
-        versionName = "2.2.0-guet.57"
+        // guet.58：桂电子页逐级返回拦截、主页面双击防误触退出、智慧课堂独立全屏沉浸播放、扩展启动首页选项并精简「我的」重复入口。
+        versionCode = 93
+        versionName = "2.2.0-guet.58"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

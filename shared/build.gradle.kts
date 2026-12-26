@@ -108,6 +108,7 @@ kotlin {
             implementation(libs.androidx.sqlite.framework)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.webkit)
+            implementation(libs.androidx.activity.compose)
         }
 
         jvmMain.dependencies {
