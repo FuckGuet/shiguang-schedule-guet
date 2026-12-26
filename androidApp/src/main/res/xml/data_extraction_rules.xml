@@ -6,8 +6,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="guet_credentials.xml" />
+        <exclude domain="sharedpref" path="guet_exercise_tokens.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="guet_credentials.xml" />
+        <exclude domain="sharedpref" path="guet_exercise_tokens.xml" />
     </device-transfer>
 </data-extraction-rules>

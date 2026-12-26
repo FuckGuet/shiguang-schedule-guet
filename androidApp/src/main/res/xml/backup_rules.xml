@@ -7,4 +7,5 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="guet_credentials.xml" />
+    <exclude domain="sharedpref" path="guet_exercise_tokens.xml" />
 </full-backup-content>

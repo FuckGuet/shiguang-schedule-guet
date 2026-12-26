@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.46：电费查询自动记住上次输入的楼栋号、宿舍号与完整编码，支持一键清除。
-        versionCode = 81
-        versionName = "2.2.0-guet.46"
+        // guet.47：智慧体育原生只读查询与独立授权。
+        versionCode = 82
+        versionName = "2.2.0-guet.47"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
