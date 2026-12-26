@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.50：修复桂电 CAS 静态模板误判滑块验证与 WebVPN 兜底页误触发跳转。
-        versionCode = 85
-        versionName = "2.2.0-guet.50"
+        // guet.51：修复桂电 CAS 前置 fidoLogin 表单污染 cllt 及提交丢 service 参数。
+        versionCode = 86
+        versionName = "2.2.0-guet.51"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

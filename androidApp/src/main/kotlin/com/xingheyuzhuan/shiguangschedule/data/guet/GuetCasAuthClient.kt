@@ -182,21 +182,15 @@ internal object GuetCasAuthClient {
             ?: extractById(html, "pwdEncryptSalt")
             ?: ""
         val lt = extractInputValue(html, "lt").orEmpty()
-        val eventId = extractInputValue(html, "_eventId").orEmpty().ifBlank { "submit" }
-        val cllt = extractInputValue(html, "cllt").orEmpty().ifBlank { "userNameLogin" }
-        val dllt = extractInputValue(html, "dllt").orEmpty().ifBlank { "generalLogin" }
-        val action = Regex("""<form\b[^>]*\baction\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.getOrNull(1).orEmpty()
-        // 桂电金智 CAS 模板会静态引入滑块/图形验证码脚本，不能仅凭 HTML 关键字拦截；
-        // 是否需要图形验证码以 checkNeedCaptcha.htl 接口返回为准，滑块仅在 #showErrorTip 明确提示时判定。
+        // 桂电 CAS 登录页前置了 fidoLogin / dynamicLogin 隐藏表单，账号密码登录必须固定为 userNameLogin。
         return CasLoginForm(
             execution = execution,
             salt = salt,
             lt = lt,
-            eventId = eventId,
-            cllt = cllt,
-            dllt = dllt,
-            action = action,
+            eventId = "submit",
+            cllt = "userNameLogin",
+            dllt = "generalLogin",
+            action = "",
             hasSlider = false,
             hasGraphicCaptcha = false
         )
@@ -387,10 +381,9 @@ internal object GuetCasAuthClient {
     }
 
     private fun submitForm(session: PendingSession, captchaCode: String): CasAuthOutcome {
-        val submitUri = runCatching {
-            val base = URI(session.loginUrl)
-            if (session.form.action.isBlank()) base else base.resolve(session.form.action)
-        }.getOrNull() ?: return CasAuthOutcome.Failed("统一认证提交地址无效")
+        // 直接向当前 loginUrl 发起 POST，保留完整 ?service=... 参数（对齐 tronclass_plus）。
+        val submitUri = runCatching { URI(session.loginUrl) }.getOrNull()
+            ?: return CasAuthOutcome.Failed("统一认证提交地址无效")
         if (!isAllowedRedirect(submitUri, session.allowedHosts)) {
             return CasAuthOutcome.Failed("统一认证提交地址不在安全白名单内")
         }
