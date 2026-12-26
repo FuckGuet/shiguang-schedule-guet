@@ -98,7 +98,7 @@ fun GuetExerciseScreen(onBack: () -> Unit) {
                 authChallenge = null
                 revision++
             } else {
-                notice = "操作已取消或失败，独立授权需要 Android 9 或更高版本。"
+                notice = "网页授权已取消或未完成。"
             }
             authorizing = false
         }
