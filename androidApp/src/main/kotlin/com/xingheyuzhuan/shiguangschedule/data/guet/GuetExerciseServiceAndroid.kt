@@ -100,9 +100,14 @@ class GuetExerciseServiceAndroid(
                     password = password,
                     allowedHosts = setOf(GuetExerciseEndpoints.WEBVPN_HOST, GuetExerciseEndpoints.CAS_HOST),
                     bfpProvider = ::getOrCreateBfp
-                ) { url ->
+                ) { url, cookies ->
                     val uri = runCatching { URI(url) }.getOrNull()
-                    uri?.host.equals(GuetExerciseEndpoints.WEBVPN_HOST, ignoreCase = true) &&
+                    val vpnCookies = cookies[GuetExerciseEndpoints.WEBVPN_HOST].orEmpty()
+                    val hasTicket = vpnCookies.keys.any {
+                        it.contains("wengine_vpn_ticket", ignoreCase = true) || it.equals("show_vpn", ignoreCase = true)
+                    }
+                    hasTicket &&
+                        uri?.host.equals(GuetExerciseEndpoints.WEBVPN_HOST, ignoreCase = true) &&
                         !url.contains("/login", ignoreCase = true) &&
                         !url.contains("/token-login", ignoreCase = true) &&
                         !url.contains("/authserver/", ignoreCase = true)
@@ -172,13 +177,14 @@ class GuetExerciseServiceAndroid(
             } else {
                 finishExerciseOAuthLocked(channel, "", username, password, mode, emptyMap())
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            val tag = e.javaClass.simpleName
             ExerciseResult(
-                message = "自动鉴权失败，请确认账号或切换通道后重试。",
+                message = "自动鉴权失败（阶段:认证入口/$tag），请确认账号或切换通道后重试。",
                 needAuth = true,
                 authChallenge = GuetNativeAuthChallenge.Credentials(
                     initialUsername = username,
-                    message = "自动鉴权失败，请使用桂电统一认证账号登录。"
+                    message = "自动鉴权失败（阶段:认证入口/$tag），请使用桂电统一认证账号登录。"
                 )
             )
         }
@@ -193,21 +199,45 @@ class GuetExerciseServiceAndroid(
         initialCookies: Map<String, Map<String, String>>
     ): ExerciseResult? {
         val api = GuetExerciseClient(channel, vpnCookie)
-        val authorizeUrl = api.redirect()
+        val authorizeUrl = try {
+            api.redirect()
+        } catch (e: Exception) {
+            val tag = e.javaClass.simpleName
+            return ExerciseResult(
+                message = "获取体育授权地址失败（阶段:redirect/$tag），请重试或切换通道。",
+                needAuth = true,
+                authChallenge = GuetNativeAuthChallenge.Credentials(
+                    initialUsername = username,
+                    message = "获取体育授权地址失败（阶段:redirect/$tag），请重试。"
+                )
+            )
+        }
         val rawQuery = runCatching { URI(authorizeUrl).rawQuery }.getOrNull()
         val expectedState = GuetExercisePolicy.parameter(rawQuery, "state")
             ?: return ExerciseResult(message = "学校授权参数异常，请重试。", needAuth = true)
         if (GuetExercisePolicy.parameter(rawQuery, "redirect_uri") != GuetExerciseEndpoints.CALLBACK) {
             return ExerciseResult(message = "学校回调地址校验未通过。", needAuth = true)
         }
-        val outcome = GuetCasAuthClient.startAuth(
-            entryUrl = authorizeUrl,
-            username = username,
-            password = password,
-            allowedHosts = setOf(GuetExerciseEndpoints.CAS_HOST, GuetExerciseEndpoints.WEBVPN_HOST),
-            initialCookies = initialCookies,
-            bfpProvider = ::getOrCreateBfp
-        ) { url -> GuetExercisePolicy.callback(url) != null }
+        val outcome = try {
+            GuetCasAuthClient.startAuth(
+                entryUrl = authorizeUrl,
+                username = username,
+                password = password,
+                allowedHosts = setOf(GuetExerciseEndpoints.CAS_HOST, GuetExerciseEndpoints.WEBVPN_HOST),
+                initialCookies = initialCookies,
+                bfpProvider = ::getOrCreateBfp
+            ) { url, _ -> GuetExercisePolicy.callback(url) != null }
+        } catch (e: Exception) {
+            val tag = e.javaClass.simpleName
+            return ExerciseResult(
+                message = "体育统一认证失败（阶段:oauth-cas/$tag），请重试。",
+                needAuth = true,
+                authChallenge = GuetNativeAuthChallenge.Credentials(
+                    initialUsername = username,
+                    message = "体育统一认证失败（阶段:oauth-cas/$tag），请重试。"
+                )
+            )
+        }
 
         return handleCasOAuthOutcomeLocked(outcome, channel, expectedState, vpnCookie, username, password, mode)
     }
@@ -226,11 +256,25 @@ class GuetExerciseServiceAndroid(
             if (cb == null || cb.second != expectedState) {
                 ExerciseResult(message = "授权状态校验失败，请重试。", needAuth = true)
             } else {
-                val session = GuetExerciseClient(channel, vpnCookie).login(cb.first, cb.second)
-                clearLocal()
-                store.save(session)
-                if (mode == LoginMode.MANUAL_SAVE) credentialStore.save(username, requireNotNull(password))
-                null // 认证成功
+                try {
+                    val session = GuetExerciseClient(channel, vpnCookie).login(cb.first, cb.second)
+                    clearLocal()
+                    store.save(session)
+                    if (mode == LoginMode.MANUAL_SAVE && !password.isNullOrBlank()) {
+                        credentialStore.save(username, password)
+                    }
+                    null // 认证成功
+                } catch (e: Exception) {
+                    val tag = e.javaClass.simpleName
+                    ExerciseResult(
+                        message = "体育令牌换取失败（阶段:social-login/$tag），请重试。",
+                        needAuth = true,
+                        authChallenge = GuetNativeAuthChallenge.Credentials(
+                            initialUsername = username,
+                            message = "体育令牌换取失败（阶段:social-login/$tag），请重试。"
+                        )
+                    )
+                }
             }
         }
         is CasAuthOutcome.CaptchaRequired -> {
@@ -322,13 +366,29 @@ class GuetExerciseServiceAndroid(
                 return@withLock pausedLogin(ctx.username)
             }
             var manualPassword: String? = null
-            val outcome = GuetCasAuthClient.submitCaptcha(sessionId, code) {
-                if (ctx.mode != LoginMode.SILENT) manualPassword = it
+            val outcome = try {
+                GuetCasAuthClient.submitCaptcha(sessionId, code) {
+                    if (ctx.mode != LoginMode.SILENT) manualPassword = it
+                }
+            } catch (e: Exception) {
+                return@withLock ExerciseResult(
+                    message = "提交验证码失败（${e.javaClass.simpleName}），请重试。",
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
+                )
             }
             if (outcome !is CasAuthOutcome.CaptchaRequired && outcome !is CasAuthOutcome.DynamicCodeRequired) {
                 casContexts.remove(sessionId)
             }
-            handlePendingOutcomeLocked(ctx, outcome, manualPassword)
+            try {
+                handlePendingOutcomeLocked(ctx, outcome, manualPassword)
+            } catch (e: Exception) {
+                ExerciseResult(
+                    message = "验证后续流程失败（${e.javaClass.simpleName}），请重试。",
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
+                )
+            }
         }
     }
 
@@ -362,11 +422,27 @@ class GuetExerciseServiceAndroid(
                 return@withLock pausedLogin(ctx.username)
             }
             var manualPassword: String? = null
-            val outcome = GuetCasAuthClient.submitDynamicCode(sessionId, code) {
-                if (ctx.mode != LoginMode.SILENT) manualPassword = it
+            val outcome = try {
+                GuetCasAuthClient.submitDynamicCode(sessionId, code) {
+                    if (ctx.mode != LoginMode.SILENT) manualPassword = it
+                }
+            } catch (e: Exception) {
+                return@withLock ExerciseResult(
+                    message = "提交动态码失败（${e.javaClass.simpleName}），请重试。",
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
+                )
             }
             if (outcome !is CasAuthOutcome.DynamicCodeRequired) casContexts.remove(sessionId)
-            handlePendingOutcomeLocked(ctx, outcome, manualPassword)
+            try {
+                handlePendingOutcomeLocked(ctx, outcome, manualPassword)
+            } catch (e: Exception) {
+                ExerciseResult(
+                    message = "动态码后续流程失败（${e.javaClass.simpleName}），请重试。",
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
+                )
+            }
         }
     }
 

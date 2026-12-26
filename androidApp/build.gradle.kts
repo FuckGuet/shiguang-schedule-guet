@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.51：修复桂电 CAS 前置 fidoLogin 表单污染 cllt 及提交丢 service 参数。
-        versionCode = 86
-        versionName = "2.2.0-guet.51"
+        // guet.52：修复验证码提交后闪退、WebVPN 门户提前截断 Cookie 及兜底页黑屏无提示。
+        versionCode = 87
+        versionName = "2.2.0-guet.52"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
