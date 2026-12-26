@@ -41,10 +41,11 @@ internal class GuetExerciseClient(private val channel: GuetExerciseChannel, priv
                     setRequestProperty("tenant-id", E.TENANT_ID)
                     setRequestProperty("Referer", "$base/")
                     if (access != null) setRequestProperty("Authorization", "Bearer $access")
+                    setRequestProperty("x-kl-kfa-ajax-request", "Ajax_Request")
                     if (channel == GuetExerciseChannel.WEBVPN) {
                         if (cookie.isBlank()) throw ExerciseExpired()
                         setRequestProperty("Cookie", cookie)
-                    } else setRequestProperty("x-kl-kfa-ajax-request", "Ajax_Request")
+                    }
                 }
                 if (jpeg != null) {
                     require(jpeg.size in 1..2097152)
