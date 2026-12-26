@@ -103,8 +103,8 @@ class GuetExerciseServiceAndroid(
                 ) { url, cookies ->
                     val uri = runCatching { URI(url) }.getOrNull()
                     val vpnCookies = cookies[GuetExerciseEndpoints.WEBVPN_HOST].orEmpty()
-                    val hasTicket = vpnCookies.keys.any {
-                        it.contains("wengine_vpn_ticket", ignoreCase = true) || it.equals("show_vpn", ignoreCase = true)
+                    val hasTicket = vpnCookies.entries.any { (k, v) ->
+                        k.contains("wengine_vpn_ticket", ignoreCase = true) && v.isNotBlank()
                     }
                     hasTicket &&
                         uri?.host.equals(GuetExerciseEndpoints.WEBVPN_HOST, ignoreCase = true) &&
