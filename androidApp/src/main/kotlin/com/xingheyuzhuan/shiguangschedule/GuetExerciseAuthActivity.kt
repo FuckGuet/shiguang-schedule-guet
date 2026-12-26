@@ -128,6 +128,7 @@ class GuetExerciseAuthActivity : Activity() {
         }
         layout.addView(status)
         web = WebView(this).apply {
+            setBackgroundColor(android.graphics.Color.WHITE)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
@@ -147,6 +148,17 @@ class GuetExerciseAuthActivity : Activity() {
                         return WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), null)
                     }
                     return null
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    if (request.isForMainFrame) {
+                        status.text = "页面加载失败（${error.errorCode}），点击重试"
+                        status.isEnabled = true
+                    }
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
