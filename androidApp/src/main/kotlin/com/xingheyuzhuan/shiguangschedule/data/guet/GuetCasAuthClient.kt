@@ -7,13 +7,8 @@ import kotlinx.serialization.json.jsonObject
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
-import java.security.SecureRandom
-import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 internal data class CasLoginForm(
     val execution: String,
@@ -69,16 +64,12 @@ internal sealed interface CasAuthOutcome {
  * - 严禁将明文密码、验证码、Cookie 或 Ticket 写入日志或磁盘。
  */
 internal object GuetCasAuthClient {
-    private const val AES_CHARS = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678"
     private const val MAX_REDIRECTS = 10
     private const val MAX_BODY_BYTES = 512 * 1024
     private const val SESSION_TTL_MS = 2 * 60 * 1000L
     private const val REAUTH_PATH = "/authserver/reAuthCheck/reAuthLoginView.do"
-    private val SESSION_COOKIE_NAMES = setOf("JSESSIONID", "route")
     internal const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
-
-    private val random = SecureRandom()
 
     private class PendingSession(
         val entryUrl: String,
@@ -95,37 +86,16 @@ internal object GuetCasAuthClient {
 
     private val sessions = ConcurrentHashMap<String, PendingSession>()
 
-    private fun randomAesString(length: Int): String = buildString(length) {
-        repeat(length) { append(AES_CHARS[random.nextInt(AES_CHARS.length)]) }
-    }
+    /** 生成 32 位大写十六进制浏览器指纹（委托 GuetCasCrypto）。 */
+    fun generateBfp(): String = GuetCasCrypto.generateBfp()
 
-    /** 生成 32 位大写十六进制浏览器指纹（16 字节随机数）。 */
-    fun generateBfp(): String {
-        val bytes = ByteArray(16)
-        random.nextBytes(bytes)
-        return bytes.joinToString("") { "%02X".format(it) }
-    }
-
-    /** 金智 CAS 标准 AES-128-CBC 加密（64 字节随机前缀 + 明文，16 字节 salt，16 字节随机 IV）。 */
+    /** 金智 CAS 标准 AES-128-CBC 加密（委托 GuetCasCrypto）。 */
     fun encryptCasPassword(
         password: String,
         salt: String,
         randomPrefix: String? = null,
         randomIv: String? = null
-    ): String {
-        val trimmedSalt = salt.trim()
-        if (trimmedSalt.length != 16) return password
-        val prefix = randomPrefix ?: randomAesString(64)
-        val iv = randomIv ?: randomAesString(16)
-        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
-        cipher.init(
-            Cipher.ENCRYPT_MODE,
-            SecretKeySpec(trimmedSalt.toByteArray(Charsets.UTF_8), "AES"),
-            IvParameterSpec(iv.toByteArray(Charsets.UTF_8))
-        )
-        val encrypted = cipher.doFinal((prefix + password).toByteArray(Charsets.UTF_8))
-        return Base64.getEncoder().encodeToString(encrypted)
-    }
+    ): String = GuetCasCrypto.encryptCasPassword(password, salt, randomPrefix, randomIv)
 
     /**
      * 基于当前 authserver 页 URL 解析相对接口路径，同时兼容直连与 WebVPN 代理前缀：
@@ -147,10 +117,8 @@ internal object GuetCasAuthClient {
     }.getOrNull()
 
     /** 清理指定域名下残留的 JSESSIONID / route 会话 Cookie（保留 CASTGC 等长期票据）。 */
-    fun stripCasSessionCookies(jar: MutableMap<String, MutableMap<String, String>>, host: String?) {
-        val bucket = host?.lowercase()?.let { jar[it] } ?: return
-        SESSION_COOKIE_NAMES.forEach { bucket.remove(it) }
-    }
+    fun stripCasSessionCookies(jar: MutableMap<String, MutableMap<String, String>>, host: String?) =
+        GuetCasCookieStore.stripCasSessionCookies(jar, host)
 
     fun isReAuthUrl(url: String): Boolean = url.contains(REAUTH_PATH, ignoreCase = true)
 
