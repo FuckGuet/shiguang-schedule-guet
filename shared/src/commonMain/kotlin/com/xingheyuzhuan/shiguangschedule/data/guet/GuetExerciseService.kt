@@ -14,6 +14,9 @@ interface GuetExerciseService {
     suspend fun refreshAuthCaptcha(sessionId: String): com.xingheyuzhuan.shiguangschedule.ui.settings.guet.GuetNativeAuthChallenge.Captcha? = null
     suspend fun submitAuthCaptcha(channel: GuetExerciseChannel, sessionId: String, code: String): ExerciseResult =
         ExerciseResult(message = "当前平台不支持原生验证码提交", needAuth = true)
+    suspend fun sendAuthDynamicCode(sessionId: String): com.xingheyuzhuan.shiguangschedule.ui.settings.guet.GuetNativeAuthChallenge.DynamicCode? = null
+    suspend fun submitAuthDynamicCode(channel: GuetExerciseChannel, sessionId: String, code: String): ExerciseResult =
+        ExerciseResult(message = "当前平台不支持动态码提交", needAuth = true)
     fun today(): String
     suspend fun detect(): GuetExerciseChannel
     suspend fun query(channel: GuetExerciseChannel, query: ExerciseQuery): ExerciseResult

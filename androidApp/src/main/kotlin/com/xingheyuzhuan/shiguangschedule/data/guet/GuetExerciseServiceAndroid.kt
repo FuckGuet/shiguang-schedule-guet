@@ -45,6 +45,16 @@ class GuetExerciseServiceAndroid(
     }
 
     private val casContexts = ConcurrentHashMap<String, PendingCasContext>()
+    private val bfpPrefs by lazy { context.getSharedPreferences("guet_cas_bfp", Context.MODE_PRIVATE) }
+
+    private fun getOrCreateBfp(username: String): String {
+        val key = "bfp_${username.trim()}"
+        val existing = bfpPrefs.getString(key, null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = GuetCasAuthClient.generateBfp()
+        bfpPrefs.edit().putString(key, created).apply()
+        return created
+    }
 
     private fun pruneContexts() {
         GuetCasAuthClient.pruneExpiredSessions()
@@ -88,7 +98,8 @@ class GuetExerciseServiceAndroid(
                     entryUrl = "https://${GuetExerciseEndpoints.WEBVPN_HOST}/",
                     username = username,
                     password = password,
-                    allowedHosts = setOf(GuetExerciseEndpoints.WEBVPN_HOST, GuetExerciseEndpoints.CAS_HOST)
+                    allowedHosts = setOf(GuetExerciseEndpoints.WEBVPN_HOST, GuetExerciseEndpoints.CAS_HOST),
+                    bfpProvider = ::getOrCreateBfp
                 ) { url ->
                     val uri = runCatching { URI(url) }.getOrNull()
                     uri?.host.equals(GuetExerciseEndpoints.WEBVPN_HOST, ignoreCase = true) &&
@@ -121,6 +132,21 @@ class GuetExerciseServiceAndroid(
                             authChallenge = GuetNativeAuthChallenge.Captcha(
                                 sessionId = vpnOutcome.sessionId,
                                 image = decodeCaptchaBitmap(vpnOutcome.imageBytes),
+                                allowWebFallback = true,
+                                message = vpnOutcome.message
+                            )
+                        )
+                    }
+                    is CasAuthOutcome.DynamicCodeRequired -> {
+                        pruneContexts()
+                        casContexts[vpnOutcome.sessionId] = PendingCasContext(
+                            channel, null, "", PendingCasContext.Stage.WEBVPN_PORTAL, username, mode
+                        )
+                        ExerciseResult(
+                            message = vpnOutcome.message,
+                            needAuth = true,
+                            authChallenge = GuetNativeAuthChallenge.DynamicCode(
+                                sessionId = vpnOutcome.sessionId,
                                 allowWebFallback = true,
                                 message = vpnOutcome.message
                             )
@@ -178,7 +204,8 @@ class GuetExerciseServiceAndroid(
             username = username,
             password = password,
             allowedHosts = setOf(GuetExerciseEndpoints.CAS_HOST, GuetExerciseEndpoints.WEBVPN_HOST),
-            initialCookies = initialCookies
+            initialCookies = initialCookies,
+            bfpProvider = ::getOrCreateBfp
         ) { url -> GuetExercisePolicy.callback(url) != null }
 
         return handleCasOAuthOutcomeLocked(outcome, channel, expectedState, vpnCookie, username, password, mode)
@@ -216,6 +243,21 @@ class GuetExerciseServiceAndroid(
                 authChallenge = GuetNativeAuthChallenge.Captcha(
                     sessionId = outcome.sessionId,
                     image = decodeCaptchaBitmap(outcome.imageBytes),
+                    allowWebFallback = true,
+                    message = outcome.message
+                )
+            )
+        }
+        is CasAuthOutcome.DynamicCodeRequired -> {
+            pruneContexts()
+            casContexts[outcome.sessionId] = PendingCasContext(
+                channel, expectedState, vpnCookie, PendingCasContext.Stage.EXERCISE_CAS, username, mode
+            )
+            ExerciseResult(
+                message = outcome.message,
+                needAuth = true,
+                authChallenge = GuetNativeAuthChallenge.DynamicCode(
+                    sessionId = outcome.sessionId,
                     allowWebFallback = true,
                     message = outcome.message
                 )
@@ -282,63 +324,122 @@ class GuetExerciseServiceAndroid(
             val outcome = GuetCasAuthClient.submitCaptcha(sessionId, code) {
                 if (ctx.mode != LoginMode.SILENT) manualPassword = it
             }
-            if (outcome !is CasAuthOutcome.CaptchaRequired) casContexts.remove(sessionId)
-            when (ctx.stage) {
-                PendingCasContext.Stage.WEBVPN_PORTAL -> when (outcome) {
-                    is CasAuthOutcome.Success -> {
-                        val vpnCookie = outcome.cookieHeaderFor(GuetExerciseEndpoints.WEBVPN_HOST)
-                        if (vpnCookie.isBlank()) {
-                            ExerciseResult(message = "WebVPN 会话获取失败，请重试。", needAuth = true)
-                        } else {
-                            val password = if (ctx.mode == LoginMode.SILENT) {
-                                if (credentialStore.isAutoLoginPaused()) return@withLock pausedLogin(ctx.username)
-                                credentialStore.load()?.takeIf { it.first == ctx.username }?.second
-                            } else manualPassword
-                            if (password == null) return@withLock ExerciseResult(
-                                message = "验证码会话已过期，请重新登录。",
-                                needAuth = true,
-                                authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
-                            )
-                            finishExerciseOAuthLocked(
-                                ctx.channel, vpnCookie, ctx.username, password, ctx.mode, outcome.cookies
-                            ) ?: ExerciseResult(message = "认证成功")
-                        }
-                    }
-                    is CasAuthOutcome.CaptchaRequired -> {
-                        pruneContexts()
-                        casContexts[outcome.sessionId] = ctx
-                        ExerciseResult(
-                            message = outcome.message,
-                            needAuth = true,
-                            authChallenge = GuetNativeAuthChallenge.Captcha(
-                                sessionId = outcome.sessionId,
-                                image = decodeCaptchaBitmap(outcome.imageBytes),
-                                allowWebFallback = true,
-                                message = outcome.message
-                            )
-                        )
-                    }
-                    is CasAuthOutcome.SliderRequired -> ExerciseResult(
-                        message = outcome.message,
+            if (outcome !is CasAuthOutcome.CaptchaRequired && outcome !is CasAuthOutcome.DynamicCodeRequired) {
+                casContexts.remove(sessionId)
+            }
+            handlePendingOutcomeLocked(ctx, outcome, manualPassword)
+        }
+    }
+
+    override suspend fun sendAuthDynamicCode(sessionId: String): GuetNativeAuthChallenge.DynamicCode? =
+        withContext(Dispatchers.IO) {
+            pruneContexts()
+            val result = GuetCasAuthClient.sendDynamicCode(sessionId)
+            GuetNativeAuthChallenge.DynamicCode(
+                sessionId = sessionId,
+                mobileHint = result.mobile,
+                cooldownSeconds = if (result.ok) result.cooldownSeconds else 0,
+                allowWebFallback = true,
+                message = result.message
+            )
+        }
+
+    override suspend fun submitAuthDynamicCode(
+        channel: GuetExerciseChannel,
+        sessionId: String,
+        code: String
+    ): ExerciseResult = withContext(Dispatchers.IO) {
+        lock.withLock {
+            pruneContexts()
+            val ctx = casContexts[sessionId]
+                ?: return@withLock ExerciseResult(
+                    message = "验证会话已过期，请重新登录。",
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = savedUsername())
+                )
+            if (ctx.mode == LoginMode.SILENT && credentialStore.isAutoLoginPaused()) {
+                return@withLock pausedLogin(ctx.username)
+            }
+            var manualPassword: String? = null
+            val outcome = GuetCasAuthClient.submitDynamicCode(sessionId, code) {
+                if (ctx.mode != LoginMode.SILENT) manualPassword = it
+            }
+            if (outcome !is CasAuthOutcome.DynamicCodeRequired) casContexts.remove(sessionId)
+            handlePendingOutcomeLocked(ctx, outcome, manualPassword)
+        }
+    }
+
+    private fun handlePendingOutcomeLocked(
+        ctx: PendingCasContext,
+        outcome: CasAuthOutcome,
+        manualPassword: String?
+    ): ExerciseResult = when (ctx.stage) {
+        PendingCasContext.Stage.WEBVPN_PORTAL -> when (outcome) {
+            is CasAuthOutcome.Success -> {
+                val vpnCookie = outcome.cookieHeaderFor(GuetExerciseEndpoints.WEBVPN_HOST)
+                if (vpnCookie.isBlank()) {
+                    ExerciseResult(message = "WebVPN 会话获取失败，请重试。", needAuth = true)
+                } else {
+                    val password = if (ctx.mode == LoginMode.SILENT) {
+                        if (credentialStore.isAutoLoginPaused()) return pausedLogin(ctx.username)
+                        credentialStore.load()?.takeIf { it.first == ctx.username }?.second
+                    } else manualPassword
+                    if (password == null) return ExerciseResult(
+                        message = "验证会话已过期，请重新登录。",
                         needAuth = true,
-                        authChallenge = GuetNativeAuthChallenge.SliderFallback(outcome.message)
+                        authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
                     )
-                    is CasAuthOutcome.WrongCredentials ->
-                        wrongCredentials(ctx.mode, ctx.username, outcome.message)
-                    is CasAuthOutcome.Failed -> ExerciseResult(
-                        message = outcome.message,
-                        needAuth = true,
-                        authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username, message = outcome.message)
-                    )
-                }
-                PendingCasContext.Stage.EXERCISE_CAS -> {
-                    val state = ctx.expectedState
-                        ?: return@withLock ExerciseResult(message = "授权参数丢失，请重试。", needAuth = true)
-                    handleCasOAuthOutcomeLocked(
-                        outcome, ctx.channel, state, ctx.vpnCookie, ctx.username, manualPassword, ctx.mode
+                    finishExerciseOAuthLocked(
+                        ctx.channel, vpnCookie, ctx.username, password, ctx.mode, outcome.cookies
                     ) ?: ExerciseResult(message = "认证成功")
                 }
             }
+            is CasAuthOutcome.CaptchaRequired -> {
+                pruneContexts()
+                casContexts[outcome.sessionId] = ctx
+                ExerciseResult(
+                    message = outcome.message,
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.Captcha(
+                        sessionId = outcome.sessionId,
+                        image = decodeCaptchaBitmap(outcome.imageBytes),
+                        allowWebFallback = true,
+                        message = outcome.message
+                    )
+                )
+            }
+            is CasAuthOutcome.DynamicCodeRequired -> {
+                pruneContexts()
+                casContexts[outcome.sessionId] = ctx
+                ExerciseResult(
+                    message = outcome.message,
+                    needAuth = true,
+                    authChallenge = GuetNativeAuthChallenge.DynamicCode(
+                        sessionId = outcome.sessionId,
+                        allowWebFallback = true,
+                        message = outcome.message
+                    )
+                )
+            }
+            is CasAuthOutcome.SliderRequired -> ExerciseResult(
+                message = outcome.message,
+                needAuth = true,
+                authChallenge = GuetNativeAuthChallenge.SliderFallback(outcome.message)
+            )
+            is CasAuthOutcome.WrongCredentials ->
+                wrongCredentials(ctx.mode, ctx.username, outcome.message)
+            is CasAuthOutcome.Failed -> ExerciseResult(
+                message = outcome.message,
+                needAuth = true,
+                authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username, message = outcome.message)
+            )
+        }
+        PendingCasContext.Stage.EXERCISE_CAS -> {
+            val state = ctx.expectedState
+                ?: return ExerciseResult(message = "授权参数丢失，请重试。", needAuth = true)
+            handleCasOAuthOutcomeLocked(
+                outcome, ctx.channel, state, ctx.vpnCookie, ctx.username, manualPassword, ctx.mode
+            ) ?: ExerciseResult(message = "认证成功")
         }
     }
 
