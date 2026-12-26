@@ -55,7 +55,7 @@ internal object GuetCasAuthClient {
     private const val AES_CHARS = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678"
     private const val MAX_REDIRECTS = 10
     private const val MAX_BODY_BYTES = 512 * 1024
-    private const val SESSION_TTL_MS = 5 * 60 * 1000L
+    private const val SESSION_TTL_MS = 2 * 60 * 1000L
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
 
@@ -195,17 +195,22 @@ internal object GuetCasAuthClient {
     }
 
     fun refreshCaptcha(sessionId: String): ByteArray? {
+        pruneExpiredSessions()
         val session = sessions[sessionId] ?: return null
         return fetchCaptchaImage(session.loginUrl, session.jar)
     }
 
-    fun submitCaptcha(sessionId: String, code: String): CasAuthOutcome {
+    fun submitCaptcha(
+        sessionId: String,
+        code: String,
+        onSuccessPassword: (String) -> Unit = {}
+    ): CasAuthOutcome {
+        pruneExpiredSessions()
         val session = sessions[sessionId]
             ?: return CasAuthOutcome.Failed("验证码会话已过期，请重新触发认证")
         val outcome = submitForm(session, captchaCode = code.trim())
-        if (outcome is CasAuthOutcome.Success || outcome is CasAuthOutcome.WrongCredentials || outcome is CasAuthOutcome.SliderRequired) {
-            sessions.remove(sessionId)
-        }
+        if (outcome !is CasAuthOutcome.CaptchaRequired) sessions.remove(sessionId)
+        if (outcome is CasAuthOutcome.Success) onSuccessPassword(session.password)
         return outcome
     }
 
@@ -425,8 +430,13 @@ internal object GuetCasAuthClient {
     private fun snapshot(jar: Map<String, Map<String, String>>): Map<String, Map<String, String>> =
         jar.mapValues { it.value.toMap() }
 
-    private fun pruneExpiredSessions() {
-        val now = System.currentTimeMillis()
-        sessions.entries.removeIf { now - it.value.createdAt > SESSION_TTL_MS }
+    internal fun pruneExpiredSessions() = pruneExpired(sessions) { it.createdAt }
+
+    internal fun <T> pruneExpired(
+        entries: ConcurrentHashMap<String, T>,
+        now: Long = System.currentTimeMillis(),
+        createdAt: (T) -> Long
+    ) {
+        entries.entries.removeIf { now - createdAt(it.value) >= SESSION_TTL_MS }
     }
 }

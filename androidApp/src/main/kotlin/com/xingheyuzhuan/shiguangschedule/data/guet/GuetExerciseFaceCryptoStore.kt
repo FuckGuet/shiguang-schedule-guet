@@ -9,6 +9,8 @@ import java.security.KeyStore
 import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 
+internal const val FACE_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+
 internal fun InputStream.readLimited(limit: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(16384)

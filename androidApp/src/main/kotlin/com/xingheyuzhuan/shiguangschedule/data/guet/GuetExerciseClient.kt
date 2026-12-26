@@ -10,6 +10,17 @@ import com.xingheyuzhuan.shiguangschedule.data.guet.GuetExerciseParser as Parser
 internal class ExerciseExpired : Exception()
 
 internal class GuetExerciseClient(private val channel: GuetExerciseChannel, private val cookie: String) {
+    companion object {
+        internal fun parseEnvelope(text: String, refreshing: Boolean): JsonElement {
+            if (text.trimStart().startsWith('<')) throw ExerciseExpired()
+            val result = Json.parseToJsonElement(text).jsonObject
+            val code = result.field("code").toInt()
+            if (code == 401 || code != 0 && refreshing) throw ExerciseExpired()
+            check(code == 0)
+            return result["data"] ?: JsonNull
+        }
+    }
+
     private val base = E.base(channel)
     private val auth = "/system/auth"
     private val h5 = "/anonymous/h5"
@@ -58,19 +69,13 @@ internal class GuetExerciseClient(private val channel: GuetExerciseChannel, priv
                 if (status in 300..399 && (photoUrl != null || jpeg != null || path.endsWith("/update-photo"))) error("禁止重定向")
                 if (status == 401 || status in 300..399 || refreshing && status in 400..499) throw ExerciseExpired()
                 check(status in 200..299)
-                val bytes = inputStream.use { if (photoUrl != null) it.readLimited(5 * 1024 * 1024) else it.readBytes() }
+                val bytes = inputStream.use { if (photoUrl != null) it.readLimited(FACE_PHOTO_MAX_BYTES) else it.readBytes() }
                 if (photoUrl != null && Policy.isPhoto(bytes)) {
                     downloaded = bytes
                     return JsonNull
                 }
                 if (photoUrl != null && bytes.firstOrNull() != 123.toByte()) error("照片格式无效")
-                val text = bytes.decodeToString().trimStart()
-                if (text.startsWith('<')) throw ExerciseExpired()
-                val result = Json.parseToJsonElement(text).jsonObject
-                val code = result.field("code").toInt()
-                if (code == 401 || code != 0 && refreshing) throw ExerciseExpired()
-                check(code == 0)
-                return result["data"] ?: JsonNull
+                return parseEnvelope(bytes.decodeToString(), refreshing)
             }
         } finally {
             connection.disconnect()

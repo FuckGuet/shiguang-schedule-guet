@@ -64,4 +64,13 @@ class GuetCasAuthClientTest {
         assertFalse(GuetCasAuthClient.isAllowedRedirect(URI("https://evil.example.com/authserver/login"), hosts))
         assertFalse(GuetCasAuthClient.isAllowedRedirect(URI("https://user@cas.guet.edu.cn/authserver/login"), hosts))
     }
+
+    @Test fun prunesSessionsAtTwoMinuteBoundary() {
+        val sessions = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        sessions["older"] = 999L
+        sessions["boundary"] = 1000L
+        sessions["fresh"] = 1001L
+        GuetCasAuthClient.pruneExpired(sessions, now = 121000L) { it }
+        assertEquals(setOf("fresh"), sessions.keys)
+    }
 }

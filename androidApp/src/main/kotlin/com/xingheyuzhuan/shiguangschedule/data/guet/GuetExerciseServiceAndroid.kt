@@ -30,19 +30,44 @@ class GuetExerciseServiceAndroid(
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var pending: CompletableDeferred<Boolean>? = null
 
+    private enum class LoginMode { SILENT, MANUAL, MANUAL_SAVE }
+
     private data class PendingCasContext(
         val channel: GuetExerciseChannel,
         val expectedState: String?,
         val vpnCookie: String,
         val stage: Stage,
         val username: String,
-        val password: String,
-        val saveAccount: Boolean
+        val mode: LoginMode,
+        val createdAt: Long = System.currentTimeMillis()
     ) {
         enum class Stage { WEBVPN_PORTAL, EXERCISE_CAS }
     }
 
     private val casContexts = ConcurrentHashMap<String, PendingCasContext>()
+
+    private fun pruneContexts() {
+        GuetCasAuthClient.pruneExpiredSessions()
+        GuetCasAuthClient.pruneExpired(casContexts) { it.createdAt }
+    }
+
+    private fun pausedLogin(username: String): ExerciseResult {
+        val message = "已暂停自动登录，请重新输入密码"
+        return ExerciseResult(
+            message = message,
+            needAuth = true,
+            authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = username, message = message)
+        )
+    }
+
+    private fun wrongCredentials(mode: LoginMode, username: String, message: String): ExerciseResult {
+        if (mode == LoginMode.SILENT) credentialStore.setAutoLoginPaused(true)
+        return ExerciseResult(
+            message = message,
+            needAuth = true,
+            authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = username, message = message)
+        )
+    }
 
     init { GuetExerciseServiceRegistry.service = this }
 
@@ -55,7 +80,7 @@ class GuetExerciseServiceAndroid(
         channel: GuetExerciseChannel,
         username: String,
         password: String,
-        saveAccount: Boolean
+        mode: LoginMode
     ): ExerciseResult? {
         return try {
             if (channel == GuetExerciseChannel.WEBVPN) {
@@ -83,11 +108,12 @@ class GuetExerciseServiceAndroid(
                                 )
                             )
                         }
-                        finishExerciseOAuthLocked(channel, vpnCookie, username, password, saveAccount, vpnOutcome.cookies)
+                        finishExerciseOAuthLocked(channel, vpnCookie, username, password, mode, vpnOutcome.cookies)
                     }
                     is CasAuthOutcome.CaptchaRequired -> {
+                        pruneContexts()
                         casContexts[vpnOutcome.sessionId] = PendingCasContext(
-                            channel, null, "", PendingCasContext.Stage.WEBVPN_PORTAL, username, password, saveAccount
+                            channel, null, "", PendingCasContext.Stage.WEBVPN_PORTAL, username, mode
                         )
                         ExerciseResult(
                             message = vpnOutcome.message,
@@ -105,14 +131,8 @@ class GuetExerciseServiceAndroid(
                         needAuth = true,
                         authChallenge = GuetNativeAuthChallenge.SliderFallback(vpnOutcome.message)
                     )
-                    is CasAuthOutcome.WrongCredentials -> ExerciseResult(
-                        message = vpnOutcome.message,
-                        needAuth = true,
-                        authChallenge = GuetNativeAuthChallenge.Credentials(
-                            initialUsername = username,
-                            message = vpnOutcome.message
-                        )
-                    )
+                    is CasAuthOutcome.WrongCredentials ->
+                        wrongCredentials(mode, username, vpnOutcome.message)
                     is CasAuthOutcome.Failed -> ExerciseResult(
                         message = vpnOutcome.message,
                         needAuth = true,
@@ -123,7 +143,7 @@ class GuetExerciseServiceAndroid(
                     )
                 }
             } else {
-                finishExerciseOAuthLocked(channel, "", username, password, saveAccount, emptyMap())
+                finishExerciseOAuthLocked(channel, "", username, password, mode, emptyMap())
             }
         } catch (_: Exception) {
             ExerciseResult(
@@ -142,7 +162,7 @@ class GuetExerciseServiceAndroid(
         vpnCookie: String,
         username: String,
         password: String,
-        saveAccount: Boolean,
+        mode: LoginMode,
         initialCookies: Map<String, Map<String, String>>
     ): ExerciseResult? {
         val api = GuetExerciseClient(channel, vpnCookie)
@@ -161,7 +181,7 @@ class GuetExerciseServiceAndroid(
             initialCookies = initialCookies
         ) { url -> GuetExercisePolicy.callback(url) != null }
 
-        return handleCasOAuthOutcomeLocked(outcome, channel, expectedState, vpnCookie, username, password, saveAccount)
+        return handleCasOAuthOutcomeLocked(outcome, channel, expectedState, vpnCookie, username, password, mode)
     }
 
     private fun handleCasOAuthOutcomeLocked(
@@ -170,8 +190,8 @@ class GuetExerciseServiceAndroid(
         expectedState: String,
         vpnCookie: String,
         username: String,
-        password: String,
-        saveAccount: Boolean
+        password: String?,
+        mode: LoginMode
     ): ExerciseResult? = when (outcome) {
         is CasAuthOutcome.Success -> {
             val cb = GuetExercisePolicy.callback(outcome.finalUrl)
@@ -181,13 +201,14 @@ class GuetExerciseServiceAndroid(
                 val session = GuetExerciseClient(channel, vpnCookie).login(cb.first, cb.second)
                 clearLocal()
                 store.save(session)
-                if (saveAccount) credentialStore.save(username, password)
+                if (mode == LoginMode.MANUAL_SAVE) credentialStore.save(username, requireNotNull(password))
                 null // 认证成功
             }
         }
         is CasAuthOutcome.CaptchaRequired -> {
+            pruneContexts()
             casContexts[outcome.sessionId] = PendingCasContext(
-                channel, expectedState, vpnCookie, PendingCasContext.Stage.EXERCISE_CAS, username, password, saveAccount
+                channel, expectedState, vpnCookie, PendingCasContext.Stage.EXERCISE_CAS, username, mode
             )
             ExerciseResult(
                 message = outcome.message,
@@ -205,14 +226,8 @@ class GuetExerciseServiceAndroid(
             needAuth = true,
             authChallenge = GuetNativeAuthChallenge.SliderFallback(outcome.message)
         )
-        is CasAuthOutcome.WrongCredentials -> ExerciseResult(
-            message = outcome.message,
-            needAuth = true,
-            authChallenge = GuetNativeAuthChallenge.Credentials(
-                initialUsername = username,
-                message = outcome.message
-            )
-        )
+        is CasAuthOutcome.WrongCredentials ->
+            wrongCredentials(mode, username, outcome.message)
         is CasAuthOutcome.Failed -> ExerciseResult(
             message = outcome.message,
             needAuth = true,
@@ -230,7 +245,8 @@ class GuetExerciseServiceAndroid(
         saveAccount: Boolean
     ): ExerciseResult = withContext(Dispatchers.IO) {
         lock.withLock {
-            performNativeAuthLocked(channel, username.trim(), password, saveAccount)
+            val mode = if (saveAccount) LoginMode.MANUAL_SAVE else LoginMode.MANUAL
+            performNativeAuthLocked(channel, username.trim(), password, mode)
                 ?: ExerciseResult(message = "认证成功")
         }
     }
@@ -252,13 +268,20 @@ class GuetExerciseServiceAndroid(
         code: String
     ): ExerciseResult = withContext(Dispatchers.IO) {
         lock.withLock {
+            pruneContexts()
             val ctx = casContexts[sessionId]
                 ?: return@withLock ExerciseResult(
                     message = "验证码会话已过期，请重新登录。",
                     needAuth = true,
                     authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = savedUsername())
                 )
-            val outcome = GuetCasAuthClient.submitCaptcha(sessionId, code)
+            if (ctx.mode == LoginMode.SILENT && credentialStore.isAutoLoginPaused()) {
+                return@withLock pausedLogin(ctx.username)
+            }
+            var manualPassword: String? = null
+            val outcome = GuetCasAuthClient.submitCaptcha(sessionId, code) {
+                if (ctx.mode != LoginMode.SILENT) manualPassword = it
+            }
             if (outcome !is CasAuthOutcome.CaptchaRequired) casContexts.remove(sessionId)
             when (ctx.stage) {
                 PendingCasContext.Stage.WEBVPN_PORTAL -> when (outcome) {
@@ -267,12 +290,22 @@ class GuetExerciseServiceAndroid(
                         if (vpnCookie.isBlank()) {
                             ExerciseResult(message = "WebVPN 会话获取失败，请重试。", needAuth = true)
                         } else {
+                            val password = if (ctx.mode == LoginMode.SILENT) {
+                                if (credentialStore.isAutoLoginPaused()) return@withLock pausedLogin(ctx.username)
+                                credentialStore.load()?.takeIf { it.first == ctx.username }?.second
+                            } else manualPassword
+                            if (password == null) return@withLock ExerciseResult(
+                                message = "验证码会话已过期，请重新登录。",
+                                needAuth = true,
+                                authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username)
+                            )
                             finishExerciseOAuthLocked(
-                                ctx.channel, vpnCookie, ctx.username, ctx.password, ctx.saveAccount, outcome.cookies
+                                ctx.channel, vpnCookie, ctx.username, password, ctx.mode, outcome.cookies
                             ) ?: ExerciseResult(message = "认证成功")
                         }
                     }
                     is CasAuthOutcome.CaptchaRequired -> {
+                        pruneContexts()
                         casContexts[outcome.sessionId] = ctx
                         ExerciseResult(
                             message = outcome.message,
@@ -290,11 +323,8 @@ class GuetExerciseServiceAndroid(
                         needAuth = true,
                         authChallenge = GuetNativeAuthChallenge.SliderFallback(outcome.message)
                     )
-                    is CasAuthOutcome.WrongCredentials -> ExerciseResult(
-                        message = outcome.message,
-                        needAuth = true,
-                        authChallenge = GuetNativeAuthChallenge.Credentials(initialUsername = ctx.username, message = outcome.message)
-                    )
+                    is CasAuthOutcome.WrongCredentials ->
+                        wrongCredentials(ctx.mode, ctx.username, outcome.message)
                     is CasAuthOutcome.Failed -> ExerciseResult(
                         message = outcome.message,
                         needAuth = true,
@@ -305,7 +335,7 @@ class GuetExerciseServiceAndroid(
                     val state = ctx.expectedState
                         ?: return@withLock ExerciseResult(message = "授权参数丢失，请重试。", needAuth = true)
                     handleCasOAuthOutcomeLocked(
-                        outcome, ctx.channel, state, ctx.vpnCookie, ctx.username, ctx.password, ctx.saveAccount
+                        outcome, ctx.channel, state, ctx.vpnCookie, ctx.username, manualPassword, ctx.mode
                     ) ?: ExerciseResult(message = "认证成功")
                 }
             }
@@ -387,9 +417,12 @@ class GuetExerciseServiceAndroid(
                 runWithSession(existing)
             } catch (_: ExerciseExpired) {
                 // 优先直接复用当前课表已保存的统一认证账号静默鉴权，无需跳转外部网页。
+                if (credentialStore.isAutoLoginPaused()) {
+                    return@withLock pausedLogin(savedUsername())
+                }
                 val saved = credentialStore.load()
                 if (saved != null) {
-                    val authFailure = performNativeAuthLocked(channel, saved.first, saved.second, saveAccount = false)
+                    val authFailure = performNativeAuthLocked(channel, saved.first, saved.second, LoginMode.SILENT)
                     if (authFailure != null) return@withLock authFailure
                     val fresh = store.load()
                     if (fresh != null) {

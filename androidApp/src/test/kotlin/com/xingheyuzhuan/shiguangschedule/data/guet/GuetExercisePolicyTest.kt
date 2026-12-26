@@ -54,4 +54,16 @@ class GuetExercisePolicyTest {
         assertNull(Policy.callback(E.CALLBACK + "?code=%ZZ&state=x"))
         assertNull(Policy.callback("https://invalid.example/?code=x&state=y"))
     }
+
+    @Test fun uploadAndPhotoBoundariesForBothChannels() {
+        for (channel in GuetExerciseChannel.entries) {
+            val headers = Policy.uploadHeaders("sample", channel, "demo=value")
+            assertFalse(headers.keys.any { it.equals("tenant-id", ignoreCase = true) })
+            val base = E.base(channel)
+            val path = "/admin-api/infra/file/demo.jpg"
+            assertNull(Policy.allowedFacePhotoUrl(base.replace(java.net.URI(base).host, "other.invalid") + path, channel))
+            assertNull(Policy.allowedFacePhotoUrl("$base/admin-api/infra/files/demo.jpg", channel))
+            assertNull(Policy.allowedFacePhotoUrl("$base/other?next=$path", channel))
+        }
+    }
 }
