@@ -99,7 +99,8 @@ class GuetExerciseServiceAndroid(
                     username = username,
                     password = password,
                     allowedHosts = setOf(GuetExerciseEndpoints.WEBVPN_HOST, GuetExerciseEndpoints.CAS_HOST),
-                    bfpProvider = ::getOrCreateBfp
+                    bfpProvider = ::getOrCreateBfp,
+                    followCallbackTarget = true
                 ) { url, cookies ->
                     val uri = runCatching { URI(url) }.getOrNull()
                     val vpnCookies = cookies[GuetExerciseEndpoints.WEBVPN_HOST].orEmpty()
@@ -202,7 +203,7 @@ class GuetExerciseServiceAndroid(
         val authorizeUrl = try {
             api.redirect()
         } catch (e: Exception) {
-            val tag = e.javaClass.simpleName
+            val tag = (e as? ExerciseExpired)?.stageReason ?: e.javaClass.simpleName
             return ExerciseResult(
                 message = "获取体育授权地址失败（阶段:redirect/$tag），请重试或切换通道。",
                 needAuth = true,
@@ -265,7 +266,7 @@ class GuetExerciseServiceAndroid(
                     }
                     null // 认证成功
                 } catch (e: Exception) {
-                    val tag = e.javaClass.simpleName
+                    val tag = (e as? ExerciseExpired)?.stageReason ?: e.javaClass.simpleName
                     ExerciseResult(
                         message = "体育令牌换取失败（阶段:social-login/$tag），请重试。",
                         needAuth = true,
