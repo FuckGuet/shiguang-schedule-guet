@@ -239,6 +239,33 @@ object GuetSmartClassParser {
         return if (hours > 0) "${pad(hours)}:${pad(minutes)}:${pad(seconds)}" else "${pad(minutes)}:${pad(seconds)}"
     }
 
+    /** 根据当前播放秒数匹配对应的 AI 字幕分段（供播放器内嵌 CC 字幕使用）。 */
+    fun findActiveSubtitle(segments: List<GuetSmartClassAsrSegment>, currentSec: Int): GuetSmartClassAsrSegment? {
+        if (segments.isEmpty() || currentSec < 0) return null
+        // 优先精确命中 [beginSec, endSec]
+        var lo = 0
+        var hi = segments.lastIndex
+        var candidateIdx = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (segments[mid].beginSec <= currentSec) {
+                candidateIdx = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        if (candidateIdx < 0) return null
+        val seg = segments[candidateIdx]
+        val nextBegin = segments.getOrNull(candidateIdx + 1)?.beginSec
+        val effectiveEnd = when {
+            seg.endSec > seg.beginSec -> seg.endSec
+            nextBegin != null && nextBegin > seg.beginSec -> minOf(nextBegin - 1, seg.beginSec + 6)
+            else -> seg.beginSec + 6
+        }
+        return if (currentSec <= effectiveEnd) seg else null
+    }
+
     /** 解析课件 PPT 列表 `pptnote/v1/schedule/search-ppt`。 */
     fun parsePptList(rawJson: String): List<GuetSmartClassPptSlide> {
         val root = parseObject(rawJson) ?: return emptyList()

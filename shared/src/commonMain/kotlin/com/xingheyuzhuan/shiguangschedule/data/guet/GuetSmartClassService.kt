@@ -43,18 +43,42 @@ object GuetSmartClassServiceRegistry {
 }
 
 /**
- * 课堂内嵌视频播放器控制器，用于在 UI 层实现点击 AI 字幕跳转进度、切换倍速与全屏。
+ * 课堂内嵌视频播放器控制器：
+ * - 跨半屏/全屏持有同一底层播放器实例，保证切换全屏零重载无缝续播；
+ * - 支持 AI 字幕同步（用于播放器内嵌 CC 字幕）、点击字幕跳进度与倍速控制。
  */
 class GuetSmartClassPlayerController {
+    var platformPlayer: Any? = null
+    var loadedUrl: String = ""
+    var currentSpeed: Float = 1.0f
+    var ccEnabled: Boolean = true
+    var subtitles: List<GuetSmartClassAsrSegment> = emptyList()
+        private set
+
     var onSeekRequest: ((Long) -> Unit)? = null
     var onSpeedRequest: ((Float) -> Unit)? = null
+    var onSubtitlesChanged: ((List<GuetSmartClassAsrSegment>) -> Unit)? = null
+    var onRelease: (() -> Unit)? = null
 
     fun seekToMs(positionMs: Long) {
         onSeekRequest?.invoke(positionMs.coerceAtLeast(0L))
     }
 
     fun setPlaybackSpeed(speed: Float) {
+        currentSpeed = speed
         onSpeedRequest?.invoke(speed)
+    }
+
+    fun updateSubtitles(segments: List<GuetSmartClassAsrSegment>) {
+        subtitles = segments
+        onSubtitlesChanged?.invoke(segments)
+    }
+
+    fun release() {
+        onRelease?.invoke()
+        onRelease = null
+        platformPlayer = null
+        loadedUrl = ""
     }
 }
 
