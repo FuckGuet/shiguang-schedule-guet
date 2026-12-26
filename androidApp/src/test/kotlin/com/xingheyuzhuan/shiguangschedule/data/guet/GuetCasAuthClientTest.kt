@@ -30,8 +30,15 @@ class GuetCasAuthClientTest {
     @Test
     fun parsesCasFormWithoutFalsePositiveSliderFromStaticTemplate() {
         val templateHtml = """
-            <form action="/authserver/login?service=https%3A%2F%2Fexample">
-                <input type="hidden" name="execution" value="e1s1" />
+            <form id="loginFromId_fido" action="/https/hex/authserver/login">
+                <input type="hidden" id="cllt-fido" name="cllt" value="fidoLogin" />
+                <input type="hidden" id="execution" name="execution" value="e1s1" />
+            </form>
+            <form id="loginFromId" action="/https/hex/authserver/login">
+                <input type="hidden" id="cllt" name="cllt" value="dynamicLogin" />
+            </form>
+            <form id="loginFromId" action="/https/hex/authserver/login">
+                <input type="hidden" id="cllt" name="cllt" value="userNameLogin" />
                 <input type="hidden" id="pwdEncryptSalt" value="abcdef0123456789" />
                 <script src="/authserver/js/sliderCaptcha.js"></script>
                 <div class="sliderCaptcha" style="display:none">请滑动滑块验证</div>
@@ -41,6 +48,9 @@ class GuetCasAuthClientTest {
         assertNotNull(form)
         assertEquals("e1s1", form!!.execution)
         assertEquals("abcdef0123456789", form.salt)
+        assertEquals("userNameLogin", form.cllt)
+        assertEquals("generalLogin", form.dllt)
+        assertEquals("submit", form.eventId)
         assertFalse(form.hasSlider)
         assertFalse(form.hasGraphicCaptcha)
     }
