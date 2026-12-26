@@ -5,6 +5,7 @@ package com.xingheyuzhuan.shiguangschedule.data.guet
  * 移除内置畅课与未核验空壳）。
  */
 enum class GuetCampusAction {
+    CAMPUS_RUN,
     ELECTRICITY,
     CLASSROOM,
     LIBRARY,
@@ -22,6 +23,7 @@ data class GuetCampusService(
 
 object GuetCampusServices {
     val entries = listOf(
+        GuetCampusService("智慧体育", "原生只读查询", "AI 阳光跑、点位、体测成绩与人脸采集状态。", GuetCampusAction.CAMPUS_RUN),
         GuetCampusService(
             title = "电费查询",
             status = "只读查询 / 充值页",

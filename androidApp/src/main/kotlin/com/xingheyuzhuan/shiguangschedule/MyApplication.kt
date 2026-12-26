@@ -35,6 +35,12 @@ class MyApplication : Application(), Configuration.Provider {
             android.app.ActivityManager.getMyMemoryState(info)
             info.processName.orEmpty()
         }
+        if (process.endsWith(":guet_exercise")) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.webkit.WebView.setDataDirectorySuffix("guet_exercise")
+            }
+            return
+        }
         val suffix = process.substringAfter(":guet_portal_", "")
         if (suffix.isNotEmpty()) {
             if (android.os.Build.VERSION.SDK_INT >= 28) {

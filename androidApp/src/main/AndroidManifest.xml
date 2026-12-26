@@ -32,6 +32,7 @@
         <!-- Undergraduate auth families and electricity verifier use isolated browser profiles. -->
         <activity android:name=".GuetUndergraduateCasActivity" android:exported="false" android:process=":guet_portal_ugcas" />
         <activity android:name=".GuetUndergraduateLdapActivity" android:exported="false" android:process=":guet_portal_ugldap" />
+        <activity android:name=".GuetExerciseAuthActivity" android:exported="false" android:process=":guet_exercise" />
         <activity android:name=".GuetElectricityActivity" android:exported="false" android:process=":guet_electricity" />
 
         <service

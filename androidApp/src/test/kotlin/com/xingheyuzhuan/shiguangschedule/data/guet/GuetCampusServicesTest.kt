@@ -5,7 +5,7 @@ import org.junit.Test
 
 class GuetCampusServicesTest {
     @Test fun containsOnlyNonDuplicateCampusLifeTools() {
-        val expected = setOf("电费查询", "空教室", "图书馆检索", "校园地图", "楼栋导航", "常用网站")
+        val expected = setOf("智慧体育", "电费查询", "空教室", "图书馆检索", "校园地图", "楼栋导航", "常用网站")
         assertEquals(expected, GuetCampusServices.entries.map { it.title }.toSet())
         assertEquals(expected.size, GuetCampusServices.entries.size)
     }
@@ -22,6 +22,7 @@ class GuetCampusServicesTest {
 
     @Test fun actionsMapCorrectly() {
         val entries = GuetCampusServices.entries.associateBy { it.title }
+        assertEquals(GuetCampusAction.CAMPUS_RUN, entries.getValue("智慧体育").action)
         assertEquals(GuetCampusAction.ELECTRICITY, entries.getValue("电费查询").action)
         assertEquals(GuetCampusAction.CLASSROOM, entries.getValue("空教室").action)
         assertEquals(GuetCampusAction.LIBRARY, entries.getValue("图书馆检索").action)

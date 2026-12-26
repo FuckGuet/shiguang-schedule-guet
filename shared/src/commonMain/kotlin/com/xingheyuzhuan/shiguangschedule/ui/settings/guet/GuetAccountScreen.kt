@@ -54,6 +54,7 @@ fun GuetAccountScreen(
     var failed by remember { mutableStateOf(false) }
     var clearConfirmation by remember { mutableStateOf(false) }
 
+    var exercise by rememberSaveable { mutableStateOf(false) }
     var campusMap by rememberSaveable { mutableStateOf(false) }
     var buildings by rememberSaveable { mutableStateOf(false) }
     var electricity by rememberSaveable { mutableStateOf(false) }
@@ -79,6 +80,10 @@ fun GuetAccountScreen(
     }
     if (classroom) {
         GuetClassroomScreen(onBack = { classroom = false })
+        return
+    }
+    if (exercise) {
+        GuetExerciseScreen(onBack = { exercise = false })
         return
     }
     if (campusMap) {
@@ -283,6 +288,7 @@ fun GuetAccountScreen(
                                             when (campus.action) {
                                                 GuetCampusAction.ELECTRICITY -> electricity = true
                                                 GuetCampusAction.LIBRARY -> library = true
+                                                GuetCampusAction.CAMPUS_RUN -> exercise = true
                                                 GuetCampusAction.CAMPUS_MAP -> campusMap = true
                                                 GuetCampusAction.BUILDING_NAVIGATION -> buildings = true
                                                 GuetCampusAction.COMMON_WEBSITES -> websites = true
@@ -971,6 +977,7 @@ private fun campusIconRes(action: GuetCampusAction) = when (action) {
     GuetCampusAction.ELECTRICITY -> Res.drawable.home_24px
     GuetCampusAction.CLASSROOM -> Res.drawable.class_24px
     GuetCampusAction.LIBRARY -> Res.drawable.search_24px
+    GuetCampusAction.CAMPUS_RUN -> Res.drawable.directions_run_24px
     GuetCampusAction.CAMPUS_MAP -> Res.drawable.location_on_24px
     GuetCampusAction.BUILDING_NAVIGATION -> Res.drawable.file_map_stack_24px
     GuetCampusAction.COMMON_WEBSITES -> Res.drawable.link_24px
