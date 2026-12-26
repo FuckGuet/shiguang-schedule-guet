@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.58：桂电子页逐级返回拦截、主页面双击防误触退出、智慧课堂独立全屏沉浸播放、扩展启动首页选项并精简「我的」重复入口。
-        versionCode = 93
-        versionName = "2.2.0-guet.58"
+        // guet.59：应用内更新前台服务保活与 Range 断点续传、B 站风格原生视频播放器（右下角全屏）。
+        versionCode = 94
+        versionName = "2.2.0-guet.59"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
