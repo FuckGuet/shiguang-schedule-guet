@@ -77,6 +77,7 @@ import com.xingheyuzhuan.shiguangschedule.data.guet.GuetSmartClassServiceRegistr
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetSmartClassState
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetSmartClassTab
 import com.xingheyuzhuan.shiguangschedule.ui.components.LocalScaffoldPadding
+import com.xingheyuzhuan.shiguangschedule.ui.components.PlatformBackHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.vectorResource
@@ -624,18 +625,36 @@ private fun GuetSmartClassDetailView(
     val activeCamera = detail?.cameras?.firstOrNull { it.url == selectedCameraUrl }
     val playerSlot = GuetSmartClassPlayerSlotRegistry.playerSlot
 
-    // 全屏横屏播放覆盖层
+    // 逐级系统返回：PPT 灯箱 -> 全屏播放 -> 课堂详情 -> 智慧课堂列表
+    PlatformBackHandler(enabled = true) {
+        when {
+            lightboxIndex != null -> lightboxIndex = null
+            isFullscreen -> isFullscreen = false
+            else -> onBack()
+        }
+    }
+
+    // 独立全屏窗口（彻底覆盖底部导航栏与系统栏）
     if (isFullscreen && selectedCameraUrl.isNotBlank() && playerSlot != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            playerSlot(
-                selectedCameraUrl,
-                activeCamera?.isHls == true || course.state == GuetSmartClassState.LIVE,
-                course.title,
-                playerController,
-                true,
-                { isFullscreen = false },
-                Modifier.fillMaxSize()
+        Dialog(
+            onDismissRequest = { isFullscreen = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false
             )
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                playerSlot(
+                    selectedCameraUrl,
+                    activeCamera?.isHls == true || course.state == GuetSmartClassState.LIVE,
+                    course.title,
+                    playerController,
+                    true,
+                    { isFullscreen = false },
+                    Modifier.fillMaxSize()
+                )
+            }
         }
         return
     }

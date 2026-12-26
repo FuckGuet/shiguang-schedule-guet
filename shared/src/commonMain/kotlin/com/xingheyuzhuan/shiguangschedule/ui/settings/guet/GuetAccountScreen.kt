@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xingheyuzhuan.shiguangschedule.data.guet.*
 import com.xingheyuzhuan.shiguangschedule.ui.components.LocalScaffoldPadding
+import com.xingheyuzhuan.shiguangschedule.ui.components.PlatformBackHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.vectorResource
@@ -64,34 +65,42 @@ fun GuetAccountScreen(
     var classroom by rememberSaveable { mutableStateOf(false) }
 
     if (buildings) {
+        PlatformBackHandler { buildings = false }
         GuetBuildingsScreen(onBack = { buildings = false })
         return
     }
     if (electricity) {
+        PlatformBackHandler { electricity = false }
         GuetElectricityScreen(onBack = { electricity = false })
         return
     }
     if (websites) {
+        PlatformBackHandler { websites = false }
         GuetWebsitesScreen(onBack = { websites = false })
         return
     }
     if (library) {
+        PlatformBackHandler { library = false }
         GuetLibraryScreen(onBack = { library = false })
         return
     }
     if (classroom) {
+        PlatformBackHandler { classroom = false }
         GuetClassroomScreen(onBack = { classroom = false })
         return
     }
     if (exercise) {
+        PlatformBackHandler { exercise = false }
         GuetExerciseScreen(onBack = { exercise = false })
         return
     }
     if (smartClass) {
+        PlatformBackHandler { smartClass = false }
         GuetSmartClassScreen(onBack = { smartClass = false })
         return
     }
     if (campusMap) {
+        PlatformBackHandler { campusMap = false }
         GuetCampusMapScreen(onBack = { campusMap = false })
         return
     }

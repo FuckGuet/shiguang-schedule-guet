@@ -31,6 +31,8 @@ import androidx.navigation3.ui.NavDisplay
 import com.xingheyuzhuan.shiguangschedule.data.model.StartScreen
 import com.xingheyuzhuan.shiguangschedule.tool.ExternalFileManager
 import com.xingheyuzhuan.shiguangschedule.ui.components.AdaptiveNavigationScaffold
+import com.xingheyuzhuan.shiguangschedule.ui.components.PlatformBackHandler
+import com.xingheyuzhuan.shiguangschedule.ui.components.PlatformDoubleBackToExit
 import com.xingheyuzhuan.shiguangschedule.ui.schedule.WeeklyScheduleScreen
 import com.xingheyuzhuan.shiguangschedule.ui.schoolselection.list.AdapterSelectionScreen
 import com.xingheyuzhuan.shiguangschedule.ui.schoolselection.list.SchoolSelectionListScreen
@@ -76,6 +78,8 @@ fun App() {
                 when (state.appSettings.startScreen) {
                     StartScreen.COURSE_SCHEDULE -> Destination.CourseSchedule
                     StartScreen.TODAY_SCHEDULE -> Destination.TodaySchedule
+                    StartScreen.GUET_ACCOUNT -> Destination.GuetAccount
+                    StartScreen.SETTINGS -> Destination.Settings
                 }
             }
             AppNavigation(startDestination = startDest)
@@ -117,6 +121,13 @@ fun AppNavigation(startDestination: Destination) {
     val navigator = remember(navigationState) { Navigator(navigationState) }
 
     val currentDestination = navigator.currentRoute()
+    val atTopLevelRoot = currentDestination == navigationState.currentTopLevel
+
+    // 非默认首页的一级 Tab 按返回时先回到默认首页；默认首页双击返回才退出应用，防误触。
+    PlatformBackHandler(enabled = atTopLevelRoot && navigationState.currentTopLevel != startTopLevel) {
+        navigator.navigate(startTopLevel)
+    }
+    PlatformDoubleBackToExit(enabled = atTopLevelRoot && navigationState.currentTopLevel == startTopLevel)
 
     val pendingFile by ExternalFileManager.pendingFile.collectAsState()
 
