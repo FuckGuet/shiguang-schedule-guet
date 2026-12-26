@@ -299,6 +299,7 @@ class GuetNativeAccountService(
     override fun signOut() {
         credentialStore.clear()
         casCookieStore.clear()
+        runCatching { GuetSmartClassTokenStore(appContext).clear() }
         Log.d(TAG, "已清除本地保存的账号凭据与统一认证信任票据")
     }
 

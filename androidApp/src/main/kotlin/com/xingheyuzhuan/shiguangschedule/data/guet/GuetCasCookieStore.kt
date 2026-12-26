@@ -79,7 +79,7 @@ class GuetCasCookieStore(context: Context) {
     internal companion object {
         const val PREFS_NAME = "guet_cas_cookies"
         private const val KEY_PAYLOAD = "payload"
-        val PERSISTABLE_COOKIE_NAMES = setOf("CASTGC", "MULTIFACTOR_BROWSER_FINGERPRINT")
+        val PERSISTABLE_COOKIE_NAMES = setOf("CASTGC", "MULTIFACTOR_BROWSER_FINGERPRINT", "happyVoyage")
         val SESSION_COOKIE_NAMES = setOf("JSESSIONID", "route")
 
         /** 清理指定域名下残留的 JSESSIONID / route 短期会话 Cookie（保留 CASTGC 等长期票据）。 */

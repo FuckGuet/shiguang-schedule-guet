@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.56：支持应用内直接下载 APK、SHA-256 完整性校验与一键调起系统安装更新。
-        versionCode = 91
-        versionName = "2.2.0-guet.56"
+        // guet.57：原生接入桂电智慧课堂（我的课程/全校今日/历史回放、Media3多机位播放、AI语音全文与课件PPT，不含教室点播）。
+        versionCode = 92
+        versionName = "2.2.0-guet.57"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -115,6 +115,9 @@ dependencies {
     // 拉入 -openmp 模块，导致 libjpeg.so 等同名原生库重复而合并失败。
     implementation("com.github.adaptech-cz.tesseract4android:tesseract4android:4.7.0")
     implementation("org.jsoup:jsoup:1.18.3")
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.media3.ui)
     testImplementation("junit:junit:4.13.2")
     debugImplementation(libs.compose.ui.tooling)
 }
