@@ -25,7 +25,8 @@ data class GuetAcademicResult(
     val semesters: List<GuetAcademicSemester> = emptyList(),
     val page: Int = 1,
     val hasMore: Boolean = false,
-    val totalCount: Int = entries.size
+    val totalCount: Int = entries.size,
+    val needCaptcha: Boolean = false
 )
 
 data class GuetAcademicSemester(val id: String, val label: String)

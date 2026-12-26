@@ -100,6 +100,31 @@ fun GuetAccountScreen(
     var logEnabled by remember { mutableStateOf(service?.isGuetLogEnabled() ?: false) }
     var logStatus by remember { mutableStateOf(service?.guetLogStatus().orEmpty()) }
     var logDirInput by rememberSaveable { mutableStateOf("") }
+    var academicCaptcha by remember { mutableStateOf<GuetNativeAuthChallenge.Captcha?>(null) }
+    var captchaBusy by remember { mutableStateOf(false) }
+    var captchaError by remember { mutableStateOf("") }
+    var pendingAfterCaptcha by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun triggerAcademicCaptcha(onVerified: () -> Unit) {
+        if (service == null || captchaBusy) return
+        pendingAfterCaptcha = onVerified
+        captchaBusy = true
+        captchaError = ""
+        scope.launch {
+            try {
+                val challenge = service.startAcademicCaptcha()
+                if (challenge != null) {
+                    academicCaptcha = challenge
+                } else {
+                    failed = true
+                    status = "拉取教务验证码失败，请检查校园网后重试"
+                    pendingAfterCaptcha = null
+                }
+            } finally {
+                captchaBusy = false
+            }
+        }
+    }
 
     fun runTask(label: String, block: suspend () -> Unit) {
         if (busy || service == null) return
@@ -132,7 +157,11 @@ fun GuetAccountScreen(
         search = ""
         result = null
         runTask("正在查询${feature.title}") {
-            result = service.queryAcademic(feature, semesterId)
+            val reply = service.queryAcademic(feature, semesterId)
+            result = reply
+            if (reply.needCaptcha) {
+                triggerAcademicCaptcha { executeAcademicQuery(feature, semesterId) }
+            }
         }
     }
 
@@ -155,6 +184,60 @@ fun GuetAccountScreen(
             title = { Text(info.title) },
             text = { Text("${info.status}\n\n${info.detail}") },
             confirmButton = { TextButton(onClick = { campusInfo = null }) { Text("关闭") } }
+        )
+    }
+
+    academicCaptcha?.let { challenge ->
+        GuetNativeAuthDialog(
+            title = "教务登录 · 图形验证码",
+            challenge = challenge,
+            busy = captchaBusy,
+            error = captchaError,
+            onDismiss = {
+                academicCaptcha = null
+                captchaError = ""
+                pendingAfterCaptcha = null
+            },
+            onRefreshCaptcha = { sid ->
+                if (service == null || captchaBusy) return@GuetNativeAuthDialog
+                captchaBusy = true
+                captchaError = ""
+                scope.launch {
+                    try {
+                        val refreshed = service.refreshAcademicCaptcha(sid)
+                        if (refreshed != null) academicCaptcha = refreshed
+                        else captchaError = "刷新验证码失败，请重试"
+                    } finally {
+                        captchaBusy = false
+                    }
+                }
+            },
+            onSubmitCaptcha = { sid, code ->
+                if (service == null || captchaBusy) return@GuetNativeAuthDialog
+                captchaBusy = true
+                captchaError = ""
+                scope.launch {
+                    try {
+                        val reply = service.submitAcademicCaptcha(sid, code)
+                        if (reply.ok) {
+                            val next = pendingAfterCaptcha
+                            academicCaptcha = null
+                            pendingAfterCaptcha = null
+                            next?.invoke()
+                        } else if (reply.needCaptcha) {
+                            captchaError = reply.message
+                            service.refreshAcademicCaptcha(sid)?.let { academicCaptcha = it }
+                        } else {
+                            academicCaptcha = null
+                            pendingAfterCaptcha = null
+                            failed = true
+                            status = reply.message
+                        }
+                    } finally {
+                        captchaBusy = false
+                    }
+                }
+            }
         )
     }
 
@@ -253,11 +336,15 @@ fun GuetAccountScreen(
                                 failed = failed,
                                 enabled = !busy && service != null,
                                 onSync = {
-                                    runTask("正在登录并同步课表") {
-                                        val reply = service!!.syncNow()
-                                        status = reply.message
-                                        failed = !reply.ok
+                                    fun doSync() {
+                                        runTask("正在登录并同步课表") {
+                                            val reply = service!!.syncNow()
+                                            status = reply.message
+                                            failed = !reply.ok
+                                            if (reply.needCaptcha) triggerAcademicCaptcha { doSync() }
+                                        }
                                     }
+                                    doSync()
                                 },
                                 onGoLogin = { tab = 2 }
                             )
@@ -552,11 +639,15 @@ fun GuetAccountScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             onClick = {
-                                                runTask("正在登录并同步课表") {
-                                                    val reply = service!!.syncNow()
-                                                    status = reply.message
-                                                    failed = !reply.ok
+                                                fun doSync() {
+                                                    runTask("正在登录并同步课表") {
+                                                        val reply = service!!.syncNow()
+                                                        status = reply.message
+                                                        failed = !reply.ok
+                                                        if (reply.needCaptcha) triggerAcademicCaptcha { doSync() }
+                                                    }
                                                 }
+                                                doSync()
                                             },
                                             enabled = !busy && service != null,
                                             modifier = Modifier.weight(1f)
@@ -603,6 +694,18 @@ fun GuetAccountScreen(
                                                 if (reply.ok) {
                                                     password = ""
                                                     editing = false
+                                                } else if (reply.needCaptcha) {
+                                                    triggerAcademicCaptcha {
+                                                        runTask("正在继续同步课表") {
+                                                            val retry = service.syncNow()
+                                                            status = retry.message
+                                                            failed = !retry.ok
+                                                            if (retry.ok) {
+                                                                password = ""
+                                                                editing = false
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         },

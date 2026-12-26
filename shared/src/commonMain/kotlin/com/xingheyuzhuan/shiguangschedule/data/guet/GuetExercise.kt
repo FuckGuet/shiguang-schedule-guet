@@ -20,7 +20,7 @@ object GuetExerciseEndpoints {
 }
 
 enum class ExerciseSection(val title: String) {
-    RUN("AI 阳光跑"), POINTS("阳光跑点位"), SCORE("体测成绩"), FACE("人脸采集")
+    POINTS("实时查询"), RUN("历史记录"), SCORE("体测成绩"), FACE("人脸采集")
 }
 
 data class ExerciseQuery(
@@ -31,9 +31,25 @@ data class ExerciseQuery(
 )
 
 data class ExerciseRow(val title: String, val detail: String)
+data class ExerciseRunSummary(
+    val semesterName: String, val completedDistance: String, val targetDistance: String, val passCount: String
+)
+
+data class ExerciseRunRecord(
+    val semesterName: String, val start: String, val end: String, val distance: String,
+    val duration: String, val speed: String, val validDistance: String, val passed: Boolean?
+)
+
+class ExerciseFace(val school: androidx.compose.ui.graphics.ImageBitmap?,
+    val draft: androidx.compose.ui.graphics.ImageBitmap?, val existing: Boolean, val draftId: String?)
+
 data class ExerciseResult(
     val rows: List<ExerciseRow> = emptyList(),
     val message: String = "",
     val more: Boolean = false,
-    val needAuth: Boolean = false
+    val needAuth: Boolean = false,
+    val summary: ExerciseRunSummary? = null,
+    val records: List<ExerciseRunRecord> = emptyList(),
+    val face: ExerciseFace? = null,
+    val authChallenge: com.xingheyuzhuan.shiguangschedule.ui.settings.guet.GuetNativeAuthChallenge? = null
 )

@@ -8,4 +8,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="guet_credentials.xml" />
     <exclude domain="sharedpref" path="guet_exercise_tokens.xml" />
+    <exclude domain="root" path="no_backup/guet_face_cache" />
 </full-backup-content>

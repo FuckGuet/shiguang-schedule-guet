@@ -19,22 +19,17 @@ internal object GuetExerciseParser {
 
     fun runs(stats: JsonObject, records: JsonObject, page: Int): ExerciseResult {
         val target = stats.field("targetDistance").toDoubleOrNull()?.takeIf { it > 0 }?.let { "$it 公里" } ?: "待配置"
-        val rows = buildList {
-            add(ExerciseRow(stats.value("semesterName"),
-                "已完成 ${stats.value("completedDistance")} 公里 · 合格 ${stats.value("passCount")} 次\n目标：$target"))
-            for (item in records.getValue("list").jsonArray) {
-                val run = item.jsonObject
-                val status = when (run.field("isPass")) {
-                    "true" -> "合格"
-                    "false" -> "不合格"
-                    else -> "待确认"
-                }
-                add(ExerciseRow(time(run.field("startTime")) + " · $status",
-                    "有效 ${run.value("displayValidRunningDistance")} / 总计 ${run.value("displayRunningDistance")}\n" +
-                        "${run.value("displayRunningTime")} · ${run.value("displayRunningSpeed")}"))
-            }
+        val completed = stats.field("completedDistance").toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?.let { String.format(Locale.ROOT, "%.2f 公里", it) } ?: "—"
+        val summary = ExerciseRunSummary(stats.value("semesterName"), completed, target, stats.value("passCount") + " 次")
+        val runs = records.getValue("list").jsonArray.map { item ->
+            val run = item.jsonObject
+            ExerciseRunRecord(run.field("semesterName").ifBlank { summary.semesterName },
+                time(run.field("startTime")), time(run.field("endTime")), run.value("displayRunningDistance"),
+                run.value("displayRunningTime"), run.value("displayRunningSpeed"),
+                run.value("displayValidRunningDistance"), run.field("isPass").toBooleanStrictOrNull())
         }
-        return ExerciseResult(rows, if (rows.size == 1) "暂无跑步记录" else "",
+        return ExerciseResult(summary = summary, records = runs, message = if (runs.isEmpty()) "暂无跑步记录" else "",
             more = (records.field("total").toLongOrNull() ?: 0) > page * 10L)
     }
 

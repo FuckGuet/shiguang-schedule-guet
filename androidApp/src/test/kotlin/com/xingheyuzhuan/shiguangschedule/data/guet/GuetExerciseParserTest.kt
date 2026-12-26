@@ -13,8 +13,8 @@ class GuetExerciseParserTest {
         val result = Parser.runs(obj("""{"targetDistance":0,"passCount":2}"""),
             obj("""{"total":11,"list":[{"name":"PRIVATE","student":{"number":"PRIVATE"},"isPass":false}]}"""), 1)
         assertTrue(result.more)
-        assertTrue(result.rows.first().detail.contains("待配置"))
-        assertTrue(result.rows.last().title.contains("不合格"))
+        assertEquals("待配置", result.summary?.targetDistance)
+        assertEquals(false, result.records.single().passed)
         assertFalse(result.toString().contains("PRIVATE"))
     }
 

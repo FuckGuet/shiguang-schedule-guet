@@ -1,7 +1,10 @@
 package com.xingheyuzhuan.shiguangschedule.data.guet
 
+import android.graphics.BitmapFactory
 import android.util.Log
 import android.webkit.CookieManager
+import androidx.compose.ui.graphics.asImageBitmap
+import com.xingheyuzhuan.shiguangschedule.ui.settings.guet.GuetNativeAuthChallenge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.xingheyuzhuan.shiguangschedule.data.model.CourseImportExport
@@ -59,7 +62,7 @@ class GuetNativeAccountService(
             is GuetAutoLogin.Outcome.Success -> {
                 academicQueryClient.query(feature, login.host, login.cookieHeader, username, semesterId, page)
             }
-            GuetAutoLogin.Outcome.CaptchaRequired -> GuetAcademicResult(feature, false, "需要验证码，请先通过页面登录完成验证")
+            GuetAutoLogin.Outcome.CaptchaRequired -> GuetAcademicResult(feature, false, "请输入教务图形验证码继续查询", needCaptcha = true)
             is GuetAutoLogin.Outcome.WrongCredentials -> GuetAcademicResult(feature, false, "账号或密码不正确：${login.message}")
             is GuetAutoLogin.Outcome.Failed -> GuetAcademicResult(feature, false, "连接教务失败：${login.message}")
         }
@@ -86,7 +89,7 @@ class GuetNativeAccountService(
         }
         return when (val login = autoLogin.login()) {
             is GuetAutoLogin.Outcome.Success -> emptyClassroomClient.loadOptions(login.host, login.cookieHeader)
-            GuetAutoLogin.Outcome.CaptchaRequired -> GuetClassroomOptionsResult(false, "需要验证码，请先完成教务登录")
+            GuetAutoLogin.Outcome.CaptchaRequired -> GuetClassroomOptionsResult(false, "请输入教务图形验证码继续查询", needCaptcha = true)
             is GuetAutoLogin.Outcome.WrongCredentials -> GuetClassroomOptionsResult(false, "账号或密码不正确：${login.message}")
             is GuetAutoLogin.Outcome.Failed -> GuetClassroomOptionsResult(false, "连接教务失败：${login.message}")
         }
@@ -112,7 +115,7 @@ class GuetNativeAccountService(
         }
         return when (val login = autoLogin.login()) {
             is GuetAutoLogin.Outcome.Success -> emptyClassroomClient.queryFreeRooms(login.host, login.cookieHeader, request)
-            GuetAutoLogin.Outcome.CaptchaRequired -> GuetClassroomQueryResult(false, "需要验证码，请先完成教务登录")
+            GuetAutoLogin.Outcome.CaptchaRequired -> GuetClassroomQueryResult(false, "请输入教务图形验证码继续查询", needCaptcha = true)
             is GuetAutoLogin.Outcome.WrongCredentials -> GuetClassroomQueryResult(false, "账号或密码不正确：${login.message}")
             is GuetAutoLogin.Outcome.Failed -> GuetClassroomQueryResult(false, "连接教务失败：${login.message}")
         }
@@ -140,7 +143,7 @@ class GuetNativeAccountService(
                 host = login.host
             }
             GuetAutoLogin.Outcome.CaptchaRequired ->
-                return GuetSyncResult(false, "登录需要验证码，请改用页面导入并在页面内完成登录")
+                return GuetSyncResult(false, "请输入教务图形验证码完成同步", needCaptcha = true)
             is GuetAutoLogin.Outcome.WrongCredentials ->
                 return GuetSyncResult(false, "学号或密码错误：${login.message}")
             is GuetAutoLogin.Outcome.Failed ->
@@ -295,6 +298,41 @@ class GuetNativeAccountService(
     override fun signOut() {
         credentialStore.clear()
         Log.d(TAG, "已清除本地保存的账号凭据")
+    }
+
+    override suspend fun startAcademicCaptcha(): GuetNativeAuthChallenge.Captcha? {
+        val session = autoLogin.startManualCaptcha() ?: return null
+        val bitmap = runCatching {
+            BitmapFactory.decodeByteArray(session.imageBytes, 0, session.imageBytes.size)?.asImageBitmap()
+        }.getOrNull()
+        return GuetNativeAuthChallenge.Captcha(
+            sessionId = session.sessionId,
+            image = bitmap,
+            allowWebFallback = false,
+            message = "请输入教务登录图形验证码"
+        )
+    }
+
+    override suspend fun refreshAcademicCaptcha(sessionId: String): GuetNativeAuthChallenge.Captcha? {
+        val session = autoLogin.refreshManualCaptcha(sessionId) ?: return null
+        val bitmap = runCatching {
+            BitmapFactory.decodeByteArray(session.imageBytes, 0, session.imageBytes.size)?.asImageBitmap()
+        }.getOrNull()
+        return GuetNativeAuthChallenge.Captcha(
+            sessionId = session.sessionId,
+            image = bitmap,
+            allowWebFallback = false,
+            message = "请输入新的图形验证码"
+        )
+    }
+
+    override suspend fun submitAcademicCaptcha(sessionId: String, code: String): GuetSyncResult {
+        return when (val outcome = autoLogin.submitManualCaptcha(sessionId, code)) {
+            is GuetAutoLogin.Outcome.Success -> GuetSyncResult(true, "验证码校验通过，正在继续…")
+            GuetAutoLogin.Outcome.CaptchaRequired -> GuetSyncResult(false, "验证码不正确，请刷新重试", needCaptcha = true)
+            is GuetAutoLogin.Outcome.WrongCredentials -> GuetSyncResult(false, "学号或密码错误：${outcome.message}")
+            is GuetAutoLogin.Outcome.Failed -> GuetSyncResult(false, outcome.message)
+        }
     }
 
     private companion object {

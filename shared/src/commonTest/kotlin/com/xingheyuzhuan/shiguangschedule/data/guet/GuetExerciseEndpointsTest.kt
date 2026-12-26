@@ -4,6 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class GuetExerciseEndpointsTest {
+    @Test fun sectionOrder() {
+        assertEquals(listOf("实时查询", "历史记录", "体测成绩", "人脸采集"), ExerciseSection.entries.map { it.title })
+    }
+
     @Test fun channelSelection() {
         for (mobile in listOf(true, false)) for (reachable in listOf(true, false)) {
             val expected = if (!mobile && reachable) GuetExerciseChannel.CAMPUS_DIRECT else GuetExerciseChannel.WEBVPN
