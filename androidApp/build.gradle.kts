@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.55：信任设备与免密秒登（AES-256-GCM 持久化 CASTGC 与 MULTIFACTOR_BROWSER_FINGERPRINT）及 CAS 模块拆分。
-        versionCode = 90
-        versionName = "2.2.0-guet.55"
+        // guet.56：支持应用内直接下载 APK、SHA-256 完整性校验与一键调起系统安装更新。
+        versionCode = 91
+        versionName = "2.2.0-guet.56"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
