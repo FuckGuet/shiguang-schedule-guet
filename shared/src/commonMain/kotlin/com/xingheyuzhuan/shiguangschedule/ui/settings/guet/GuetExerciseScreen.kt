@@ -166,6 +166,39 @@ fun GuetExerciseScreen(onBack: () -> Unit) {
                     }
                 }
             },
+            onSendDynamicCode = { sessionId ->
+                if (authorizing) return@GuetNativeAuthDialog
+                authorizing = true
+                authError = ""
+                scope.launch {
+                    try {
+                        val updated = service.sendAuthDynamicCode(sessionId)
+                        if (updated != null) authChallenge = updated
+                        else authError = "发送动态码失败，请重试"
+                    } finally {
+                        authorizing = false
+                    }
+                }
+            },
+            onSubmitDynamicCode = { sessionId, code ->
+                if (authorizing) return@GuetNativeAuthDialog
+                authorizing = true
+                authError = ""
+                scope.launch {
+                    try {
+                        val reply = service.submitAuthDynamicCode(activeChannel, sessionId, code)
+                        if (!reply.needAuth) {
+                            authChallenge = null
+                            revision++
+                        } else {
+                            authChallenge = reply.authChallenge ?: pendingAuth
+                            authError = reply.message
+                        }
+                    } finally {
+                        authorizing = false
+                    }
+                }
+            },
             onFallbackWeb = {
                 authChallenge = null
                 authorize(false)

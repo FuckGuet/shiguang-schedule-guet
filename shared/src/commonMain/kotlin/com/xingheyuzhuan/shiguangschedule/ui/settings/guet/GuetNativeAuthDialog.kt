@@ -35,6 +35,14 @@ sealed interface GuetNativeAuthChallenge {
         override val message: String = "请输入图形验证码完成认证"
     ) : GuetNativeAuthChallenge
 
+    data class DynamicCode(
+        val sessionId: String,
+        val mobileHint: String = "",
+        val cooldownSeconds: Int = 0,
+        val allowWebFallback: Boolean = true,
+        override val message: String = "学校统一认证需要短信/邮箱动态验证码"
+    ) : GuetNativeAuthChallenge
+
     data class SliderFallback(
         override val message: String = "学校认证当前要求滑块验证，请点击下方按钮在网页中完成一次滑块验证。"
     ) : GuetNativeAuthChallenge
@@ -54,6 +62,8 @@ fun GuetNativeAuthDialog(
     onSubmitCredentials: ((username: String, password: String, saveAccount: Boolean) -> Unit)? = null,
     onSubmitCaptcha: ((sessionId: String, code: String) -> Unit)? = null,
     onRefreshCaptcha: ((sessionId: String) -> Unit)? = null,
+    onSendDynamicCode: ((sessionId: String) -> Unit)? = null,
+    onSubmitDynamicCode: ((sessionId: String, code: String) -> Unit)? = null,
     onFallbackWeb: (() -> Unit)? = null
 ) {
     when (challenge) {
@@ -195,6 +205,72 @@ fun GuetNativeAuthDialog(
                     Button(
                         onClick = { onSubmitCaptcha?.invoke(challenge.sessionId, code.trim()) },
                         enabled = !busy && code.isNotBlank() && onSubmitCaptcha != null
+                    ) { Text("提交验证") }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
+                }
+            )
+        }
+
+        is GuetNativeAuthChallenge.DynamicCode -> {
+            var code by remember(challenge.sessionId) { mutableStateOf("") }
+            var remaining by remember(challenge.sessionId, challenge.cooldownSeconds) {
+                mutableIntStateOf(challenge.cooldownSeconds.coerceAtLeast(0))
+            }
+            LaunchedEffect(remaining) {
+                if (remaining > 0) {
+                    kotlinx.coroutines.delay(1000L)
+                    remaining--
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { if (!busy) onDismiss() },
+                title = { Text(title) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (challenge.message.isNotBlank()) {
+                            Text(challenge.message, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (challenge.mobileHint.isNotBlank()) {
+                            Text("验证手机号：${challenge.mobileHint}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = code,
+                                onValueChange = { code = it.trim().take(12) },
+                                label = { Text("动态验证码") },
+                                singleLine = true,
+                                enabled = !busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(
+                                onClick = { onSendDynamicCode?.invoke(challenge.sessionId) },
+                                enabled = !busy && remaining == 0 && onSendDynamicCode != null
+                            ) {
+                                Text(if (remaining > 0) "${remaining}s" else "获取验证码")
+                            }
+                        }
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (error.isNotBlank()) {
+                            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (challenge.allowWebFallback && onFallbackWeb != null) {
+                            TextButton(onClick = onFallbackWeb, enabled = !busy) {
+                                Text("改用网页授权兜底")
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { onSubmitDynamicCode?.invoke(challenge.sessionId, code.trim()) },
+                        enabled = !busy && code.isNotBlank() && onSubmitDynamicCode != null
                     ) { Text("提交验证") }
                 },
                 dismissButton = {

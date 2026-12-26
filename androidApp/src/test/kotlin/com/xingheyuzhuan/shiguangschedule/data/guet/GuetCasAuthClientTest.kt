@@ -73,4 +73,54 @@ class GuetCasAuthClientTest {
         GuetCasAuthClient.pruneExpired(sessions, now = 121000L) { it }
         assertEquals(setOf("fresh"), sessions.keys)
     }
+
+    @Test fun resolvesAuthEndpointsPreservingWebVpnPrefix() {
+        val direct = GuetCasAuthClient.resolveAuthEndpoint(
+            "https://cas.guet.edu.cn/authserver/login?service=abc",
+            "checkNeedCaptcha.htl?username=123"
+        )
+        assertEquals("https://cas.guet.edu.cn/authserver/checkNeedCaptcha.htl?username=123", direct.toString())
+
+        val vpn = GuetCasAuthClient.resolveAuthEndpoint(
+            "https://v.guet.edu.cn/https/77726476706e/authserver/login?service=abc",
+            "bfp/info?bfp=ABCD"
+        )
+        assertEquals("https://v.guet.edu.cn/https/77726476706e/authserver/bfp/info?bfp=ABCD", vpn.toString())
+
+        val reauth = GuetCasAuthClient.resolveAuthEndpoint(
+            "https://v.guet.edu.cn/https/77726476706e/authserver/reAuthCheck/reAuthLoginView.do",
+            "dynamicCode/getDynamicCodeByReauth.do"
+        )
+        assertEquals(
+            "https://v.guet.edu.cn/https/77726476706e/authserver/dynamicCode/getDynamicCodeByReauth.do",
+            reauth.toString()
+        )
+    }
+
+    @Test fun parsesExecutionByIdAndExtractsShowErrorTip() {
+        val html = """
+            <form action="/authserver/login">
+                <input type="hidden" id="execution" value="id-only-exec" />
+                <input type="hidden" id="pwdEncryptSalt" value="1234567890abcdef" />
+                <span id="showErrorTip">您提供的用户名或者密码有误</span>
+            </form>
+        """.trimIndent()
+        val form = GuetCasAuthClient.parseLoginForm(html)
+        assertNotNull(form)
+        assertEquals("id-only-exec", form!!.execution)
+        assertEquals("您提供的用户名或者密码有误", GuetCasAuthClient.extractErrorTip(html))
+        assertTrue(GuetCasAuthClient.isReAuthUrl("https://cas.guet.edu.cn/authserver/reAuthCheck/reAuthLoginView.do?x=1"))
+    }
+
+    @Test fun stripsOnlyCasSessionCookiesAndPreservesCastgc() {
+        val jar = mutableMapOf(
+            "cas.guet.edu.cn" to mutableMapOf(
+                "JSESSIONID" to "old-session",
+                "route" to "node1",
+                "CASTGC" to "keep-tgt"
+            )
+        )
+        GuetCasAuthClient.stripCasSessionCookies(jar, "cas.guet.edu.cn")
+        assertEquals(mapOf("CASTGC" to "keep-tgt"), jar["cas.guet.edu.cn"])
+    }
 }

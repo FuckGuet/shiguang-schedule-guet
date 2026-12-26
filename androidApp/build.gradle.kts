@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.48：实时查询、跑步统计与人脸照片管理。
-        versionCode = 83
-        versionName = "2.2.0-guet.48"
+        // guet.49：对齐 tronclass_plus 桂电 CAS/WebVPN 相对路径、bfp 指纹上报、二次动态码原生弹窗与防短路修复。
+        versionCode = 84
+        versionName = "2.2.0-guet.49"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
