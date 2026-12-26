@@ -44,9 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -553,12 +553,17 @@ private fun GuetSmartClassDetailView(
     onRequireAuth: (GuetNativeAuthChallenge, () -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val playerController = remember { GuetSmartClassPlayerController() }
+    val playerController = remember(course.courseId, course.subId) { GuetSmartClassPlayerController() }
+
+    DisposableEffect(playerController) {
+        onDispose {
+            playerController.release()
+        }
+    }
 
     var detailLoading by remember { mutableStateOf(true) }
     var detail by remember { mutableStateOf<GuetSmartClassDetailResult?>(null) }
     var selectedCameraUrl by remember { mutableStateOf("") }
-    var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var isFullscreen by remember { mutableStateOf(false) }
 
     var detailTab by rememberSaveable { mutableIntStateOf(0) } // 0 = AI 字幕, 1 = 课件 PPT
@@ -595,6 +600,7 @@ private fun GuetSmartClassDetailView(
                 val res = service.loadAsr(course.subId)
                 if (res.ok) {
                     asrSegments = res.segments
+                    playerController.updateSubtitles(res.segments)
                     asrMessage = if (res.segments.isEmpty()) "该场次暂无平台 AI 语音识别全文" else ""
                 } else {
                     asrMessage = res.message
@@ -735,7 +741,7 @@ private fun GuetSmartClassDetailView(
                 }
             }
 
-            // 机位切换 + 倍速栏
+            // 机位切换栏
             val cameras = detail?.cameras.orEmpty()
             if (cameras.isNotEmpty()) {
                 LazyRow(
@@ -760,27 +766,6 @@ private fun GuetSmartClassDetailView(
                                     Text(if (online) cam.label else "${cam.label}(未推流)")
                                 }
                             }
-                        )
-                    }
-                }
-            }
-
-            // 倍速控制（仅回放或非直播流常用）
-            if (selectedCameraUrl.isNotBlank() && activeCamera?.isHls != true) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-                    items(speeds) { s ->
-                        FilterChip(
-                            selected = playbackSpeed == s,
-                            onClick = {
-                                playbackSpeed = s
-                                playerController.setPlaybackSpeed(s)
-                            },
-                            label = { Text("${s}x") }
                         )
                     }
                 }

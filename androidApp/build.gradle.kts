@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.59：应用内更新前台服务保活与 Range 断点续传、B 站风格原生视频播放器（右下角全屏）。
-        versionCode = 94
-        versionName = "2.2.0-guet.59"
+        // guet.60：智慧课堂播放器无缝全屏续播、左右滑动调进度、长按 3.0x 快进、7 档倍速弹出菜单与内嵌 B 站风格 CC 字幕。
+        versionCode = 95
+        versionName = "2.2.0-guet.60"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

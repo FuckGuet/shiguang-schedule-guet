@@ -155,6 +155,12 @@ class GuetSmartClassParserTest {
         val txt = GuetSmartClassParser.formatAsrTxt("高数", segs, withTimestamps = true)
         assertTrue(txt.contains("[00:05] 同学们好"))
         assertTrue(txt.contains("[02:05] 今天讲解微积分基本定理"))
+
+        // 验证播放器内嵌 CC 字幕按播放秒数匹配
+        assertNull(GuetSmartClassParser.findActiveSubtitle(segs, 2))
+        assertEquals("同学们好", GuetSmartClassParser.findActiveSubtitle(segs, 7)?.text)
+        assertNull(GuetSmartClassParser.findActiveSubtitle(segs, 30))
+        assertEquals("今天讲解微积分基本定理", GuetSmartClassParser.findActiveSubtitle(segs, 128)?.text)
     }
 
     @Test
