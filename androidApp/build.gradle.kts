@@ -26,6 +26,29 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // 正式发布签名：keystore 与口令只从用户级 gradle.properties 或环境变量读取，绝不入库。
+    // 缺失时回退 debug 签名并告警，便于其他开发者本地编译；CI 仍通过 -Pandroid.injected.signing.* 注入。
+    fun releaseSigningValue(name: String): String? =
+        (findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: System.getenv(name)?.takeIf { it.isNotBlank() }
+    val releaseStoreFile = releaseSigningValue("GUET_RELEASE_STORE_FILE")?.let(::file)?.takeIf { it.isFile }
+    val releaseStorePassword = releaseSigningValue("GUET_RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = releaseSigningValue("GUET_RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = releaseSigningValue("GUET_RELEASE_KEY_PASSWORD")
+    val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("guetRelease") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    } else {
+        logger.warn("WARNING: 未配置 GUET_RELEASE_* 正式签名，release 将回退 debug 签名，切勿用于发布！")
+    }
+
     buildTypes {
         release {
             optimization {
@@ -35,7 +58,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "guetRelease" else "debug")
         }
     }
 
