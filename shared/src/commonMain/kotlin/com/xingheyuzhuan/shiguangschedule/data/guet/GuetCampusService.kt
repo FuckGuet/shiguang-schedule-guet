@@ -6,6 +6,7 @@ package com.xingheyuzhuan.shiguangschedule.data.guet
  */
 enum class GuetCampusAction {
     CAMPUS_RUN,
+    SMART_CLASS,
     ELECTRICITY,
     CLASSROOM,
     LIBRARY,
@@ -24,6 +25,7 @@ data class GuetCampusService(
 object GuetCampusServices {
     val entries = listOf(
         GuetCampusService("智慧体育", "原生只读查询", "AI 阳光跑、点位、体测成绩与人脸采集状态。", GuetCampusAction.CAMPUS_RUN),
+        GuetCampusService("智慧课堂", "直播回放 / 字幕 / PPT", "复用统一认证直看我的课程、多机位直播回放、AI 语音全文与课件 PPT。", GuetCampusAction.SMART_CLASS),
         GuetCampusService(
             title = "电费查询",
             status = "只读查询 / 充值页",
