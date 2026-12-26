@@ -150,7 +150,10 @@ class GuetExerciseAuthActivity : Activity() {
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (portalOpened && expected == null && url.startsWith("https://" + E.WEBVPN_HOST + "/")) {
+                    val onVpnHome = url.startsWith("https://" + E.WEBVPN_HOST + "/") &&
+                        !url.contains("/authserver/", ignoreCase = true) &&
+                        !url.contains("/login", ignoreCase = true)
+                    if (portalOpened && expected == null && onVpnHome) {
                         status.text = "已登录 WebVPN？点击继续授权"
                         status.isEnabled = true
                         redirect()

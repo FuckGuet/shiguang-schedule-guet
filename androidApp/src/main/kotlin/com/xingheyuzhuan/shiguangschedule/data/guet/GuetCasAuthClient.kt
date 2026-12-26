@@ -187,12 +187,8 @@ internal object GuetCasAuthClient {
         val dllt = extractInputValue(html, "dllt").orEmpty().ifBlank { "generalLogin" }
         val action = Regex("""<form\b[^>]*\baction\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1).orEmpty()
-        val lower = html.lowercase()
-        val hasSlider = Regex("""\b(blockpuzzle|slidercaptcha|captcha-slider|tcaptcha|slidecaptcha)\b""")
-            .containsMatchIn(lower)
-        val hasGraphicCaptcha = !hasSlider && (
-            "captcharesponse" in lower || "getcaptcha.htl" in lower || "captcha.html" in lower
-        )
+        // 桂电金智 CAS 模板会静态引入滑块/图形验证码脚本，不能仅凭 HTML 关键字拦截；
+        // 是否需要图形验证码以 checkNeedCaptcha.htl 接口返回为准，滑块仅在 #showErrorTip 明确提示时判定。
         return CasLoginForm(
             execution = execution,
             salt = salt,
@@ -201,8 +197,8 @@ internal object GuetCasAuthClient {
             cllt = cllt,
             dllt = dllt,
             action = action,
-            hasSlider = hasSlider,
-            hasGraphicCaptcha = hasGraphicCaptcha
+            hasSlider = false,
+            hasGraphicCaptcha = false
         )
     }
 
@@ -261,9 +257,6 @@ internal object GuetCasAuthClient {
         }
         val form = parseLoginForm(first.body)
             ?: return CasAuthOutcome.Failed("未识别到统一认证登录表单")
-        if (form.hasSlider) {
-            return CasAuthOutcome.SliderRequired("学校统一认证当前触发了滑块验证，请改用网页完成一次滑块验证。")
-        }
 
         // 上报持久化浏览器指纹（对齐 tronclass_plus）
         val bfp = bfpProvider?.invoke(username)?.takeIf { it.isNotBlank() } ?: generateBfp()
@@ -279,7 +272,7 @@ internal object GuetCasAuthClient {
             callbackDetector = callbackDetector,
             jar = jar
         )
-        val needCaptcha = form.hasGraphicCaptcha || checkNeedCaptcha(first.finalUrl, username, jar)
+        val needCaptcha = checkNeedCaptcha(first.finalUrl, username, jar)
         if (needCaptcha) {
             val sessionId = UUID.randomUUID().toString()
             sessions[sessionId] = session
@@ -443,11 +436,11 @@ internal object GuetCasAuthClient {
             session.form = nextForm
             session.loginUrl = response.finalUrl
         }
-        if (nextForm?.hasSlider == true || body.contains("滑块") || body.contains("滑动")) {
-            return CasAuthOutcome.SliderRequired("学校统一认证要求滑块验证，请改用网页完成一次滑块验证。")
+        if (tip != null && (tip.contains("滑块") || tip.contains("滑动"))) {
+            return CasAuthOutcome.SliderRequired("学校统一认证要求滑块验证（$tip），请改用网页完成一次滑块验证。")
         }
-        val hintText = tip ?: body
-        if (hintText.contains("验证码") && (hintText.contains("错误") || hintText.contains("无效") || hintText.contains("过期") || hintText.contains("输入"))) {
+        val hintText = tip ?: ""
+        if (hintText.contains("验证码")) {
             val id = sessions.entries.firstOrNull { it.value === session }?.key ?: UUID.randomUUID().toString().also {
                 sessions[it] = session
             }
@@ -464,7 +457,7 @@ internal object GuetCasAuthClient {
                 CasAuthOutcome.Failed(msg)
             }
         }
-        if (nextForm?.hasGraphicCaptcha == true) {
+        if (checkNeedCaptcha(response.finalUrl, session.username, session.jar)) {
             val id = sessions.entries.firstOrNull { it.value === session }?.key ?: UUID.randomUUID().toString().also {
                 sessions[it] = session
             }

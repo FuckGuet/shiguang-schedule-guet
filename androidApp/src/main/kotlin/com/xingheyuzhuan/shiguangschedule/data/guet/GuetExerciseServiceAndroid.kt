@@ -104,6 +104,7 @@ class GuetExerciseServiceAndroid(
                     val uri = runCatching { URI(url) }.getOrNull()
                     uri?.host.equals(GuetExerciseEndpoints.WEBVPN_HOST, ignoreCase = true) &&
                         !url.contains("/login", ignoreCase = true) &&
+                        !url.contains("/token-login", ignoreCase = true) &&
                         !url.contains("/authserver/", ignoreCase = true)
                 }
                 when (vpnOutcome) {

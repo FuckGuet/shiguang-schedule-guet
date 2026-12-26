@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.49：对齐 tronclass_plus 桂电 CAS/WebVPN 相对路径、bfp 指纹上报、二次动态码原生弹窗与防短路修复。
-        versionCode = 84
-        versionName = "2.2.0-guet.49"
+        // guet.50：修复桂电 CAS 静态模板误判滑块验证与 WebVPN 兜底页误触发跳转。
+        versionCode = 85
+        versionName = "2.2.0-guet.50"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
