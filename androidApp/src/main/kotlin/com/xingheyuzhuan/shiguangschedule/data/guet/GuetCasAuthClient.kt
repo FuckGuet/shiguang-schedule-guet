@@ -75,7 +75,7 @@ internal object GuetCasAuthClient {
     private const val SESSION_TTL_MS = 2 * 60 * 1000L
     private const val REAUTH_PATH = "/authserver/reAuthCheck/reAuthLoginView.do"
     private val SESSION_COOKIE_NAMES = setOf("JSESSIONID", "route")
-    private const val USER_AGENT =
+    internal const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
 
     private val random = SecureRandom()
@@ -87,6 +87,7 @@ internal object GuetCasAuthClient {
         val username: String,
         val password: String,
         val allowedHosts: Set<String>,
+        val followCallbackTarget: Boolean,
         val callbackDetector: (String, Map<String, Map<String, String>>) -> Boolean,
         val jar: MutableMap<String, MutableMap<String, String>>,
         val createdAt: Long = System.currentTimeMillis()
@@ -217,6 +218,7 @@ internal object GuetCasAuthClient {
         allowedHosts: Set<String>,
         initialCookies: Map<String, Map<String, String>> = emptyMap(),
         bfpProvider: ((String) -> String)? = null,
+        followCallbackTarget: Boolean = false,
         callbackDetector: (String, Map<String, Map<String, String>>) -> Boolean
     ): CasAuthOutcome {
         pruneExpiredSessions()
@@ -226,7 +228,7 @@ internal object GuetCasAuthClient {
         // 登录前清理残留 CAS 会话 Cookie，避免服务端误报密码错误
         normalizedHosts.forEach { stripCasSessionCookies(jar, it) }
 
-        val first = followRedirects(entryUrl, normalizedHosts, jar, callbackDetector)
+        val first = followRedirects(entryUrl, normalizedHosts, jar, followCallbackTarget, callbackDetector)
             ?: return CasAuthOutcome.Failed("连接学校统一认证服务失败")
         if (isReAuthUrl(first.finalUrl)) {
             val sessionId = UUID.randomUUID().toString()
@@ -237,6 +239,7 @@ internal object GuetCasAuthClient {
                 username = username,
                 password = password,
                 allowedHosts = normalizedHosts,
+                followCallbackTarget = followCallbackTarget,
                 callbackDetector = callbackDetector,
                 jar = jar
             )
@@ -263,6 +266,7 @@ internal object GuetCasAuthClient {
             username = username,
             password = password,
             allowedHosts = normalizedHosts,
+            followCallbackTarget = followCallbackTarget,
             callbackDetector = callbackDetector,
             jar = jar
         )
@@ -371,7 +375,9 @@ internal object GuetCasAuthClient {
             )
         }
         // 二次认证通过后重新访问原入口完成票据签发
-        val resumed = followRedirects(session.entryUrl, session.allowedHosts, session.jar, session.callbackDetector)
+        val resumed = followRedirects(
+            session.entryUrl, session.allowedHosts, session.jar, session.followCallbackTarget, session.callbackDetector
+        )
         sessions.remove(sessionId)
         if (resumed != null && session.callbackDetector(resumed.finalUrl, session.jar)) {
             onSuccessPassword(session.password)
@@ -409,7 +415,9 @@ internal object GuetCasAuthClient {
         val encodedBody = fields.entries.joinToString("&") { (k, v) ->
             "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
         }
-        val response = postAndFollow(submitUri.toString(), encodedBody, session.allowedHosts, session.jar, session.callbackDetector)
+        val response = postAndFollow(
+            submitUri.toString(), encodedBody, session.allowedHosts, session.jar, session.followCallbackTarget, session.callbackDetector
+        )
             ?: return CasAuthOutcome.Failed("提交统一认证失败，请检查网络")
         if (isReAuthUrl(response.finalUrl)) {
             session.loginUrl = response.finalUrl
@@ -524,16 +532,18 @@ internal object GuetCasAuthClient {
         startUrl: String,
         allowedHosts: Set<String>,
         jar: MutableMap<String, MutableMap<String, String>>,
+        followCallbackTarget: Boolean,
         callbackDetector: (String, Map<String, Map<String, String>>) -> Boolean
-    ): PageResponse? = executeLoop(startUrl, method = "GET", body = null, allowedHosts, jar, callbackDetector)
+    ): PageResponse? = executeLoop(startUrl, method = "GET", body = null, allowedHosts, jar, followCallbackTarget, callbackDetector)
 
     private fun postAndFollow(
         startUrl: String,
         formBody: String,
         allowedHosts: Set<String>,
         jar: MutableMap<String, MutableMap<String, String>>,
+        followCallbackTarget: Boolean,
         callbackDetector: (String, Map<String, Map<String, String>>) -> Boolean
-    ): PageResponse? = executeLoop(startUrl, method = "POST", body = formBody, allowedHosts, jar, callbackDetector)
+    ): PageResponse? = executeLoop(startUrl, method = "POST", body = formBody, allowedHosts, jar, followCallbackTarget, callbackDetector)
 
     private fun executeLoop(
         startUrl: String,
@@ -541,6 +551,7 @@ internal object GuetCasAuthClient {
         body: String?,
         allowedHosts: Set<String>,
         jar: MutableMap<String, MutableMap<String, String>>,
+        followCallbackTarget: Boolean,
         callbackDetector: (String, Map<String, Map<String, String>>) -> Boolean
     ): PageResponse? {
         var currentUri = runCatching { URI(startUrl) }.getOrNull() ?: return null
@@ -548,9 +559,9 @@ internal object GuetCasAuthClient {
         var currentBody = body
 
         repeat(MAX_REDIRECTS + 1) { attempt ->
-            // 注意：绝不在 attempt == 0 发出第一次真实请求前用 callbackDetector 短路，
-            // 否则 https://v.guet.edu.cn/ 入口在未登录时会直接误判已登录。
-            if (attempt > 0 && callbackDetector(currentUri.toString(), jar)) {
+            // 仅在不跟进回调目标（如校外不可达的直连 callback）时，才在跳转前短路；
+            // WebVPN 门户需把最后一跳 GET https://v.guet.edu.cn/ 真正请求完以收齐最终激活的 Cookie。
+            if (!followCallbackTarget && attempt > 0 && callbackDetector(currentUri.toString(), jar)) {
                 return PageResponse(200, currentUri.toString(), "")
             }
             if (!isAllowedRedirect(currentUri, allowedHosts)) return null
@@ -575,7 +586,7 @@ internal object GuetCasAuthClient {
                 if (code in 300..399 && attempt < MAX_REDIRECTS) {
                     val loc = conn.getHeaderField("Location") ?: return null
                     val next = runCatching { currentUri.resolve(loc) }.getOrNull() ?: return null
-                    if (callbackDetector(next.toString(), jar)) {
+                    if (!followCallbackTarget && callbackDetector(next.toString(), jar)) {
                         return PageResponse(code, next.toString(), "")
                     }
                     if (!isAllowedRedirect(next, allowedHosts)) return null

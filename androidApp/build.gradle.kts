@@ -19,9 +19,9 @@ android {
         applicationId = "com.guet.shiguangschedule"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // guet.53：补齐 WebVPN 通道的 x-kl-kfa-ajax-request 请求头并收紧 WebVPN 票据 Cookie 判定。
-        versionCode = 88
-        versionName = "2.2.0-guet.53"
+        // guet.54：补齐 GuetExerciseClient 浏览器 UA、跟完 WebVPN 门户最后一跳并输出非混淆阶段诊断码。
+        versionCode = 89
+        versionName = "2.2.0-guet.54"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

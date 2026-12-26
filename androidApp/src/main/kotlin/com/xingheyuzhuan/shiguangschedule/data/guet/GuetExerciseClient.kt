@@ -7,15 +7,15 @@ import com.xingheyuzhuan.shiguangschedule.data.guet.GuetExerciseEndpoints as E
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetExercisePolicy as Policy
 import com.xingheyuzhuan.shiguangschedule.data.guet.GuetExerciseParser as Parser
 
-internal class ExerciseExpired : Exception()
+internal class ExerciseExpired(val stageReason: String = "expired") : Exception(stageReason)
 
 internal class GuetExerciseClient(private val channel: GuetExerciseChannel, private val cookie: String) {
     companion object {
         internal fun parseEnvelope(text: String, refreshing: Boolean): JsonElement {
-            if (text.trimStart().startsWith('<')) throw ExerciseExpired()
+            if (text.trimStart().startsWith('<')) throw ExerciseExpired("html_fallback")
             val result = Json.parseToJsonElement(text).jsonObject
             val code = result.field("code").toInt()
-            if (code == 401 || code != 0 && refreshing) throw ExerciseExpired()
+            if (code == 401 || code != 0 && refreshing) throw ExerciseExpired("code_$code")
             check(code == 0)
             return result["data"] ?: JsonNull
         }
@@ -33,6 +33,7 @@ internal class GuetExerciseClient(private val channel: GuetExerciseChannel, priv
                 useCaches = false
                 connectTimeout = 8000
                 readTimeout = 12000
+                setRequestProperty("User-Agent", GuetCasAuthClient.USER_AGENT)
                 if (jpeg != null || photoUrl != null) {
                     Policy.uploadHeaders(requireNotNull(access), channel, cookie).forEach { (name, value) ->
                         setRequestProperty(name, value)
@@ -43,7 +44,7 @@ internal class GuetExerciseClient(private val channel: GuetExerciseChannel, priv
                     if (access != null) setRequestProperty("Authorization", "Bearer $access")
                     setRequestProperty("x-kl-kfa-ajax-request", "Ajax_Request")
                     if (channel == GuetExerciseChannel.WEBVPN) {
-                        if (cookie.isBlank()) throw ExerciseExpired()
+                        if (cookie.isBlank()) throw ExerciseExpired("blank_cookie")
                         setRequestProperty("Cookie", cookie)
                     }
                 }
@@ -68,7 +69,9 @@ internal class GuetExerciseClient(private val channel: GuetExerciseChannel, priv
                 val status = responseCode
                 val refreshing = path.startsWith("$auth/refresh-token")
                 if (status in 300..399 && (photoUrl != null || jpeg != null || path.endsWith("/update-photo"))) error("禁止重定向")
-                if (status == 401 || status in 300..399 || refreshing && status in 400..499) throw ExerciseExpired()
+                if (status == 401 || status in 300..399 || refreshing && status in 400..499) {
+                    throw ExerciseExpired("http_$status")
+                }
                 check(status in 200..299)
                 val bytes = inputStream.use { if (photoUrl != null) it.readLimited(FACE_PHOTO_MAX_BYTES) else it.readBytes() }
                 if (photoUrl != null && Policy.isPhoto(bytes)) {
